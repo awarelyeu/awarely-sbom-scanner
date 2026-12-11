@@ -88,6 +88,10 @@ func run(parent context.Context, args []string, out, errOut io.Writer) int {
 	if args[0] == "automation" {
 		if err := automation.Run(parent, args[1:], version, os.Stdin, out, errOut); err != nil {
 			fmt.Fprintln(errOut, err)
+			var remote *api.RemoteError
+			if errors.As(err, &remote) && (remote.Status == 401 || remote.Status == 403) {
+				return 78
+			}
 			return 2
 		}
 		return 0
