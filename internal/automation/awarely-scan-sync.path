@@ -1,0 +1,15 @@
+[Unit]
+Description=Observe installed package database changes for Awarely Scan
+
+[Path]
+PathChanged=/var/lib/dpkg/status
+PathChanged=/var/lib/rpm/rpmdb.sqlite
+PathChanged=/var/lib/rpm/rpmdb.sqlite-wal
+PathChanged=/var/lib/rpm/Packages
+PathChanged=/usr/lib/sysimage/rpm/rpmdb.sqlite
+PathChanged=/usr/lib/sysimage/rpm/rpmdb.sqlite-wal
+PathChanged=/usr/sysimage/rpm/rpmdb.sqlite
+PathChanged=/usr/sysimage/rpm/rpmdb.sqlite-wal
+
+[Install]
+WantedBy=multi-user.target

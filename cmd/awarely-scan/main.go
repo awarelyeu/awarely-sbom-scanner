@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/awarelyeu/awarely-sbom-scanner/internal/api"
+	"github.com/awarelyeu/awarely-sbom-scanner/internal/automation"
 	"github.com/awarelyeu/awarely-sbom-scanner/internal/diagnostics"
 	"github.com/awarelyeu/awarely-sbom-scanner/internal/guided"
 	"github.com/awarelyeu/awarely-sbom-scanner/internal/inventory"
@@ -32,6 +33,8 @@ Usage:
   awarely-scan host --all-packages --output FILE
   awarely-scan import --input FILE --output FILE [--name NAME]
   awarely-scan syft --ecosystem java|python|npm|other --path DIR --output FILE [--allow-download]
+  awarely-scan automation enable --credentials FILE   Enable Linux systemd host sync
+  awarely-scan automation status | run | disable
   awarely-scan version [--tools]
   awarely-scan update [--check | --rollback] [--version TAG] [--yes]
   awarely-scan check --input FILE --credentials FILE --output REPORT.json
@@ -80,6 +83,13 @@ func main() {
 func run(parent context.Context, args []string, out, errOut io.Writer) int {
 	if len(args) == 0 || args[0] == "help" || args[0] == "--help" {
 		fmt.Fprint(out, help)
+		return 0
+	}
+	if args[0] == "automation" {
+		if err := automation.Run(parent, args[1:], version, os.Stdin, out, errOut); err != nil {
+			fmt.Fprintln(errOut, err)
+			return 2
+		}
 		return 0
 	}
 	if args[0] == "update" {

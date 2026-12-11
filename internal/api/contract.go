@@ -29,6 +29,7 @@ type Component struct {
 	RPMModule           string `json:"rpmModule,omitempty"`
 }
 type Snapshot struct {
+	RunningKernel    string      `json:"runningKernel,omitempty"`
 	SchemaVersion    int         `json:"schemaVersion"`
 	CollectorVersion string      `json:"collectorVersion"`
 	Coverage         string      `json:"coverage"`
@@ -46,6 +47,11 @@ func ReadSnapshot(ctx context.Context, path string) (Snapshot, error) {
 	if err != nil {
 		return snapshot, errors.New("cannot safely read SBOM")
 	}
+	return DecodeSnapshot(ctx, b)
+}
+
+func DecodeSnapshot(ctx context.Context, b []byte) (Snapshot, error) {
+	var snapshot Snapshot
 	if err := inventory.ValidateJSON(ctx, b); err != nil {
 		return snapshot, err
 	}
@@ -66,7 +72,14 @@ func ReadSnapshot(ctx context.Context, path string) (Snapshot, error) {
 	}
 	coverage := "partial"
 	coverageFound := false
+	kernel := ""
 	for _, p := range bom.Metadata.Properties {
+		if p.Name == "awarely:running-kernel" {
+			if kernel != "" || !inventory.ValidKernel(p.Value) {
+				return snapshot, errors.New("invalid or duplicate running kernel")
+			}
+			kernel = p.Value
+		}
 		if p.Name == "awarely:coverage" {
 			if coverageFound {
 				return snapshot, errors.New("ambiguous coverage metadata")
@@ -77,7 +90,7 @@ func ReadSnapshot(ctx context.Context, path string) (Snapshot, error) {
 			}
 		}
 	}
-	snapshot = Snapshot{SchemaVersion: 1, Coverage: coverage, Components: []Component{}}
+	snapshot = Snapshot{SchemaVersion: 1, RunningKernel: kernel, Coverage: coverage, Components: []Component{}}
 	seen := map[string]bool{}
 	for _, c := range components {
 		if err := ctx.Err(); err != nil {
@@ -94,6 +107,7 @@ func ReadSnapshot(ctx context.Context, path string) (Snapshot, error) {
 		at := strings.LastIndex(identity, "@")
 		version := ""
 		if at > 0 {
+			var err error
 			version, err = url.PathUnescape(identity[at+1:])
 			if err != nil {
 				return Snapshot{}, errors.New("invalid package version")

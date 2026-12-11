@@ -24,7 +24,7 @@ type debPackage struct{ Name, Version, Arch, Depends, Provides, SourceName, Sour
 
 var sourceField = regexp.MustCompile(`^([a-z0-9][a-z0-9+.-]*)(?: \(([A-Za-z0-9][A-Za-z0-9.!+:~_-]*)\))?$`)
 
-func Host(ctx context.Context, path, selection string, all bool) (Result, error) {
+func collectHost(ctx context.Context, path, selection string, all bool) (Result, error) {
 	r := Result{Scope: "selected installed DEB packages and Depends/Pre-Depends closure"}
 	root, err := os.OpenRoot(path)
 	if err != nil {
@@ -209,7 +209,11 @@ func parseDPKG(ctx context.Context, b []byte) (map[string]debPackage, error) {
 		if records > 50000 {
 			return errors.New("too many dpkg records")
 		}
-		if fields["Status"] == "install ok installed" || fields["Status"] == "hold ok installed" {
+		status := strings.Fields(fields["Status"])
+		if len(status) != 3 || status[1] != "ok" || (status[2] != "installed" && status[2] != "not-installed" && status[2] != "config-files") {
+			return errors.New("incomplete dpkg package state; retry after maintenance")
+		}
+		if status[2] == "installed" {
 			p := debPackage{fields["Package"], fields["Version"], fields["Architecture"], fields["Depends"] + "," + fields["Pre-Depends"], fields["Provides"], fields["Package"], fields["Version"]}
 			if raw, present := fields["Source"]; present {
 				m := sourceField.FindStringSubmatch(raw)

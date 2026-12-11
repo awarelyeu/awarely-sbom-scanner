@@ -1,0 +1,11 @@
+[Unit]
+Description=Sync Awarely Scan host inventory after boot and every six hours
+
+[Timer]
+OnBootSec=90s
+OnUnitInactiveSec=6h
+RandomizedDelaySec=30s
+AccuracySec=15s
+
+[Install]
+WantedBy=timers.target

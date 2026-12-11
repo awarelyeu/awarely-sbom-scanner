@@ -155,6 +155,7 @@ func (c *Client) request(ctx context.Context, method, path string, body []byte, 
 	return nil, errors.New("API unavailable")
 }
 func (c *Client) Check(ctx context.Context, s Snapshot) ([]byte, error) {
+	s.RunningKernel = "" // The check endpoint evaluates packages independently of the booted kernel.
 	b, err := json.Marshal(s)
 	if err != nil {
 		return nil, err
@@ -292,6 +293,33 @@ func (c *Client) Check(ctx context.Context, s Snapshot) ([]byte, error) {
 	diagnostics.Event(ctx, "API_RESPONSE_VALIDATED")
 	return result, nil
 }
+
+var revisionPattern = regexp.MustCompile(`^(0|[a-f0-9-]{36})$`)
+
+func (c *Client) sourcePath() string {
+	return "/v1/applications/" + c.credentials.ApplicationID + "/sources/" + c.credentials.SourceID + "/inventory"
+}
+func (c *Client) SourceRevision(ctx context.Context) (string, error) {
+	path := c.sourcePath()
+	diagnostics.Event(ctx, "SOURCE_STATE")
+	b, err := c.request(ctx, "GET", path, nil, nil)
+	if err != nil {
+		return "", err
+	}
+	var state struct {
+		Schema        int    `json:"schemaVersion"`
+		Revision      string `json:"revision"`
+		ApplicationID string `json:"applicationId"`
+		SourceID      string `json:"sourceId"`
+	}
+	if json.Unmarshal(b, &state) != nil || state.Schema != 1 || state.ApplicationID != c.credentials.ApplicationID || state.SourceID != c.credentials.SourceID {
+		return "", errors.New("invalid source response")
+	}
+	if !revisionPattern.MatchString(state.Revision) {
+		return "", errors.New("invalid source revision")
+	}
+	return state.Revision, nil
+}
 func (c *Client) Sync(ctx context.Context, s Snapshot, revision, key string, allowEmpty bool) ([]byte, error) {
 	if s.Coverage != "complete" {
 		return nil, ErrPartialSync
@@ -299,25 +327,16 @@ func (c *Client) Sync(ctx context.Context, s Snapshot, revision, key string, all
 	if len(s.Components) == 0 && !allowEmpty {
 		return nil, ErrEmptySync
 	}
-	path := "/v1/applications/" + c.credentials.ApplicationID + "/sources/" + c.credentials.SourceID + "/inventory"
+	path := c.sourcePath()
 	if revision == "" {
-		diagnostics.Event(ctx, "SOURCE_STATE")
-		b, err := c.request(ctx, "GET", path, nil, nil)
+		var err error
+		revision, err = c.SourceRevision(ctx)
 		if err != nil {
 			return nil, err
 		}
-		var state struct {
-			Schema        int    `json:"schemaVersion"`
-			Revision      string `json:"revision"`
-			ApplicationID string `json:"applicationId"`
-			SourceID      string `json:"sourceId"`
-		}
-		if json.Unmarshal(b, &state) != nil || state.Schema != 1 || state.ApplicationID != c.credentials.ApplicationID || state.SourceID != c.credentials.SourceID {
-			return nil, errors.New("invalid source response")
-		}
-		revision = state.Revision
 	}
-	if !regexp.MustCompile(`^(0|[a-f0-9-]{36})$`).MatchString(revision) {
+
+	if !revisionPattern.MatchString(revision) {
 		return nil, errors.New("invalid source revision")
 	}
 	if key == "" {
