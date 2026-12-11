@@ -1,3 +1,7 @@
+# v0.13.0 — Scheduled Linux host inventory
+
+Enable a systemd service with a source-scoped Scanner credential. The official binary collects all installed packages and the booted kernel, checks the source revision, and syncs after package changes, boot and every six hours. The status command shows the last accepted receipt and most recent attempt. Linux amd64 and arm64 binaries use Go 1.27.5.
+
 # v0.12.0 — NuGet and Go CVE checks
 
 NuGet/.NET package libraries and Go modules can now be assessed through the Monitor API and the Jenkins integration. The service uses typed package advisories, exact ecosystem identities, NuGet version ordering and Go SemVer/pseudo-version ordering. Unknown versions or advisory syntax remain explicit coverage gaps; product-level findings never become version-confirmed policy failures. Go toolchain/stdlib assessment remains outside the module check.

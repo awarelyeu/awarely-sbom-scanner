@@ -4,7 +4,7 @@ Follow the simple path: prepare Linux, install the scanner, choose from its menu
 
 [English](how-to.md) · [Română](how-to.ro.md)
 
-Release: `v0.12.0`
+Release: `v0.13.0`
 
 - [Start here: your first scan in 4 steps](#start-here)
 - [Start: simplified one-time installation](#quick-install)
@@ -30,6 +30,7 @@ Release: `v0.12.0`
 - [8. Create and protect a machine credential](#credentials)
 - [9. Check without saving · manual alternative](#check)
 - [10. Synchronize one source · manual alternative](#sync)
+- [Automatic Linux host sync](#host-automation)
 - [11. Read findings, exports and alerts](#results)
 - [12. Rescan after a package update](#after-remediation)
 - [13. Rotate, revoke and retire a source](#credentials-lifecycle)
@@ -67,7 +68,7 @@ Download and review the official installer (press q to exit less), then run it. 
 
 ```sh
 curl --proto '=https' --proto-redir '=https' --tlsv1.2 -fL \
-  https://github.com/awarelyeu/awarely-sbom-scanner/releases/download/v0.12.0/install.sh \
+  https://github.com/awarelyeu/awarely-sbom-scanner/releases/download/v0.13.0/install.sh \
   -o awarely-install.sh
 # Review the installer before running it.
 less awarely-install.sh
@@ -132,7 +133,7 @@ If the new scanner causes a problem, restore the single previous binary with the
 "$HOME/.local/bin/awarely-scan" update --rollback
 ```
 
-Stable installations stay on stable releases. An existing prerelease also receives newer prereleases. Advanced choices: update --version v0.12.0 selects an exact newer published release; update --prerelease explicitly includes previews; update --yes skips the confirmation for trusted automation. Downgrades require rollback. update --help lists the options.
+Stable installations stay on stable releases. An existing prerelease also receives newer prereleases. Advanced choices: update --version v0.13.0 selects an exact newer published release; update --prerelease explicitly includes previews; update --yes skips the confirmation for trusted automation. Downgrades require rollback. update --help lists the options.
 
 On a download, verification, permission or startup failure, resolve the reported cause and retry; do not bypass verification. Exit code 7 identifies an update failure. If another update is running, wait for it. A message saying the binary was replaced but a directory flush failed requires checking version before retrying. Update requires a real executable named awarely-scan in a user-owned directory with trusted, non-writable parent directories; symlink installations are refused.
 
@@ -383,7 +384,7 @@ for tool in curl tar sha256sum awk gh; do
 done
 gh attestation verify --help >/dev/null || { echo 'STOP: update GitHub CLI (step 2).' >&2; exit 1; }
 cd "$SCAN_WORK"
-SCAN_VERSION=v0.12.0
+SCAN_VERSION=v0.13.0
 case "$(uname -m)" in
   x86_64) SCAN_ARCH=amd64 ;;
   aarch64|arm64) SCAN_ARCH=arm64 ;;
@@ -932,6 +933,20 @@ Use Sync only or Check and sync. The snapshot must be complete for the selected 
 2. Reload Settings → Assets. The source is already saved: no additional Save click is required for the API update.
 3. A later sync replaces that source. Other sources and manual-import associations remain. The same identity/version shared by applications counts once; different versions or distribution identities remain distinct.
 4. Run the complete check in Assets to produce the web report and downloadable evidence. A previous report is a snapshot; regenerate it after inventory changes.
+
+
+<a id="host-automation"></a>
+
+## Automatic Linux host sync
+
+On each host with systemd 247 or newer, select a distinct inventory source and download a Sync only credential. Run these commands from the directory containing scanner.json with the verified binary. Enabling performs the first sync.
+
+```sh
+sudo "$HOME/.local/bin/awarely-scan" automation enable --credentials - < scanner.json
+sudo "$HOME/.local/bin/awarely-scan" automation status
+```
+
+Package changes, boot and the six-hour timer trigger sync of installed packages and the running kernel. Status shows the last accepted sync, the most recent attempt and the next scheduled run. Use automation run for an immediate sync or automation disable to stop. Repeat enable with a new credential for the same source to rotate. After upgrading the binary, repeat enable to upgrade the service copy.
 
 
 <a id="results"></a>

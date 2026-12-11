@@ -7,7 +7,7 @@ Generate a local **CycloneDX SBOM** from application manifests or a focused sele
 
 Built for [Awarely Monitor](https://monitor.awarely.ro/en), with a standalone local workflow you can inspect and use independently.
 
-**Stable release: v0.12.0 for Linux amd64 and arm64.** Local collection is independent of an account. Remote operations require Awarely Monitor Pro and a scoped machine credential created by an organization manager with MFA. The Jenkins integration is maintained in the dedicated [awarely-scan-plugin repository](https://github.com/jenkinsci/awarely-scan-plugin) with separate versions and verified releases.
+**Stable release: v0.13.0 for Linux amd64 and arm64.** Local collection is independent of an account. Remote operations require Awarely Monitor Pro and a scoped machine credential created by an organization manager with MFA. The Jenkins integration is maintained in the dedicated [awarely-scan-plugin repository](https://github.com/jenkinsci/awarely-scan-plugin) with separate versions and verified releases.
 
 | Workflow | Available |
 | --- | --- |
@@ -17,6 +17,19 @@ Built for [Awarely Monitor](https://monitor.awarely.ro/en), with a standalone lo
 | Inventory synchronization through the Awarely API | Yes, replaces one configured source |
 | Verified CLI updates and local rollback | Yes; Syft follows the tested CLI release |
 | Jenkins plugin using the same CLI | [Jenkins integration and walkthrough](https://github.com/jenkinsci/awarely-scan-plugin) |
+
+## Automatic Linux host inventory
+
+Use a **Sync only** credential for a distinct Monitor source per host. On a systemd host with LoadCredential support (systemd 247 or later), enable synchronization from the verified release binary. The example reads a user-owned private credential from stdin.
+
+```sh
+sudo ./awarely-scan automation enable --credentials - < scanner.json
+sudo ./awarely-scan automation status
+sudo ./awarely-scan automation run
+sudo ./awarely-scan automation disable
+```
+
+Enable performs a first sync, installs a root-owned copy of this binary and runs collection as a restricted dynamic user. Package database changes, boot and a six-hour timer trigger subsequent syncs. Status includes the latest accepted source revision, package count, running kernel and most recent attempt. Temporary errors retry; authentication failures require a new token for the same source. Re-run enable with the replacement credential or verified new binary to rotate or upgrade. Disable stops the service and its triggers, preserving credentials and saved inventory. Scanner sync updates the existing source; Monitor handles reports and email according to the account settings.
 
 ## Complete walkthroughs
 
@@ -91,7 +104,7 @@ Download a Linux amd64 or arm64 archive from [Releases](https://github.com/aware
 go build -trimpath -o ./dist/awarely-scan ./cmd/awarely-scan
 ```
 
-Go 1.27.2 is the pinned toolchain. There are no third-party Go modules in the executable.
+Go 1.27.5 is the pinned toolchain. There are no third-party Go modules in the executable.
 
 For an application with an npm lockfile:
 

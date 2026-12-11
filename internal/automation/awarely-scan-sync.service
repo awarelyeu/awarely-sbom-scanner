@@ -1,0 +1,24 @@
+[Unit]
+Description=Awarely Scan host inventory sync
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+DynamicUser=yes
+LoadCredential=scanner.json:/etc/awarely-scan/automation/scanner.json
+StateDirectory=awarely-scan-sync
+StateDirectoryMode=0700
+ExecStartPre=/usr/bin/sleep 3
+ExecStart=/usr/local/sbin/awarely-scan-sync automation collect
+TimeoutStartSec=3min
+Restart=on-failure
+RestartPreventExitStatus=78
+RestartSec=90s
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6

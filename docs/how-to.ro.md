@@ -4,7 +4,7 @@ Urmează traseul simplu: pregătești Linux, instalezi scannerul, alegi din meni
 
 [English](how-to.md) · [Română](how-to.ro.md)
 
-Release: `v0.12.0`
+Release: `v0.13.0`
 
 - [Începe aici: prima scanare în 4 pași](#start-here)
 - [Start: instalare simplificată, o singură dată](#quick-install)
@@ -30,6 +30,7 @@ Release: `v0.12.0`
 - [8. Creează și protejează un token de mașină](#credentials)
 - [9. Verifică fără salvare · alternativă manuală](#check)
 - [10. Sincronizează o sursă · alternativă manuală](#sync)
+- [Sincronizare automată a serverului Linux](#host-automation)
 - [11. Citește rezultatele, exporturile și alertele](#results)
 - [12. Scanează din nou după actualizare](#after-remediation)
 - [13. Rotește, revocă și retrage o sursă](#credentials-lifecycle)
@@ -67,7 +68,7 @@ Descarcă și citește installerul oficial (în less, apasă q pentru a ieși), 
 
 ```sh
 curl --proto '=https' --proto-redir '=https' --tlsv1.2 -fL \
-  https://github.com/awarelyeu/awarely-sbom-scanner/releases/download/v0.12.0/install.sh \
+  https://github.com/awarelyeu/awarely-sbom-scanner/releases/download/v0.13.0/install.sh \
   -o awarely-install.sh
 # Review the installer before running it.
 less awarely-install.sh
@@ -132,7 +133,7 @@ Dacă noul scanner creează o problemă, revino la unicul binar anterior cu coma
 "$HOME/.local/bin/awarely-scan" update --rollback
 ```
 
-Instalările stabile primesc doar versiuni stabile. O instalare prerelease vede și prerelease-uri mai noi. Opțiuni avansate: update --version v0.12.0 alege un release publicat mai nou, exact; update --prerelease include explicit preview-uri; update --yes elimină confirmarea pentru automatizări controlate. Revenirea la o versiune mai veche se face prin rollback. update --help afișează opțiunile.
+Instalările stabile primesc doar versiuni stabile. O instalare prerelease vede și prerelease-uri mai noi. Opțiuni avansate: update --version v0.13.0 alege un release publicat mai nou, exact; update --prerelease include explicit preview-uri; update --yes elimină confirmarea pentru automatizări controlate. Revenirea la o versiune mai veche se face prin rollback. update --help afișează opțiunile.
 
 La o eroare de descărcare, verificare, permisiuni sau pornire, rezolvă cauza afișată și reîncearcă; nu ocoli verificarea. Codul de ieșire 7 indică o eroare de actualizare. Dacă rulează alt update, așteaptă. Dacă mesajul spune că binarul a fost înlocuit, dar scrierea directorului pe disc a eșuat, verifică version înainte de a reîncerca. Actualizarea cere un executabil real numit awarely-scan, într-un director deținut de utilizator, cu directoare părinte de încredere, fără drepturi de scriere pentru alți utilizatori; instalările prin link simbolic sunt refuzate.
 
@@ -383,7 +384,7 @@ for tool in curl tar sha256sum awk gh; do
 done
 gh attestation verify --help >/dev/null || { echo 'STOP: update GitHub CLI (step 2).' >&2; exit 1; }
 cd "$SCAN_WORK"
-SCAN_VERSION=v0.12.0
+SCAN_VERSION=v0.13.0
 case "$(uname -m)" in
   x86_64) SCAN_ARCH=amd64 ;;
   aarch64|arm64) SCAN_ARCH=arm64 ;;
@@ -932,6 +933,20 @@ Folosește Doar sincronizare sau Verificare și sincronizare. Snapshot-ul trebui
 2. Reîncarcă Setări → Active. Sursa este deja salvată; nu trebuie apăsat încă o dată Salvează pentru actualizarea API.
 3. Următorul sync înlocuiește sursa respectivă. Celelalte surse și asocierile importurilor manuale rămân. Aceeași identitate/versiune folosită de aplicații este numărată o singură dată; versiunile sau identitățile de distribuție diferite rămân distincte.
 4. Rulează verificarea completă din Active pentru raportul web și dovezile descărcabile. Un raport existent este un snapshot; regenerează-l după schimbarea inventarului.
+
+
+<a id="host-automation"></a>
+
+## Sincronizare automată a serverului Linux
+
+Pe fiecare server cu systemd 247 sau mai nou, alege o sursă distinctă și descarcă o cheie Sync only. Din directorul care conține scanner.json, rulează comenzile de mai jos cu binarul verificat. Prima comandă face prima sincronizare.
+
+```sh
+sudo "$HOME/.local/bin/awarely-scan" automation enable --credentials - < scanner.json
+sudo "$HOME/.local/bin/awarely-scan" automation status
+```
+
+Pachetele și kernelul activ sunt trimise după modificări, după pornire și la fiecare șase ore. Status arată ultima sincronizare acceptată, ultima încercare și următoarea rulare. Folosește automation run pentru o rulare imediată și automation disable pentru oprire. Pentru rotație, rulează din nou enable cu o cheie nouă pentru aceeași sursă. După actualizarea binarului folosește din nou enable pentru actualizarea serviciului.
 
 
 <a id="results"></a>

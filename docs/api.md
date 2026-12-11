@@ -38,7 +38,7 @@ Partial snapshots cannot sync, including package.json fallbacks, requirements fi
 
 Global gateway/concurrency limits may also return 429 during load. Respect `Retry-After`; the CLI does not automatically retry a 429 or 409. Size/resource limits return an error instead of a truncated success. A stale, corrupt or unavailable catalog returns failure, not an all-clear. 401 indicates invalid/expired/revoked credentials; 403 indicates insufficient scope or changed access; 422 rejects incomplete or unconfirmed empty snapshots.
 
-There is no `--insecure`, redirect following, automatic credential discovery, project execution or background upload. Credentials and outputs must be protected as sensitive files. The default origin is supplied in your downloaded configuration, not discovered from repository contents.
+There is no `--insecure`, redirect following, automatic credential discovery, project execution or background upload during local collection. The optional Linux automation service explicitly runs source-scoped synchronization. Credentials and outputs must be protected as sensitive files. The default origin is supplied in your downloaded configuration, not discovered from repository contents.
 
 ## Automated managed collection
 

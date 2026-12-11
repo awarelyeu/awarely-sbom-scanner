@@ -39,12 +39,13 @@ type Component struct {
 	Properties []Property `json:"properties,omitempty"`
 }
 type Result struct {
-	Components []Component
-	Warnings   []string
-	Notices    []string
-	Inputs     []string
-	Scope      string
-	seen       map[string]int
+	RunningKernel string
+	Components    []Component
+	Warnings      []string
+	Notices       []string
+	Inputs        []string
+	Scope         string
+	seen          map[string]int
 }
 
 func (r *Result) Warn(code string) {
@@ -166,6 +167,9 @@ func Marshal(r Result, app, version string, now time.Time) ([]byte, error) {
 		state = "partial"
 	}
 	props := []Property{{"awarely:mode", "local"}, {"awarely:coverage", state}, {"awarely:scope", r.Scope}, {"awarely:inputs", strings.Join(r.Inputs, ",")}, {"awarely:network", "disabled"}}
+	if r.RunningKernel != "" {
+		props = append(props, Property{"awarely:running-kernel", r.RunningKernel})
+	}
 	for _, notice := range r.Notices {
 		props = append(props, Property{"awarely:notice", notice})
 	}
