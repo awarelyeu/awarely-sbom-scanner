@@ -91,7 +91,7 @@ func (c *Client) request(ctx context.Context, method, path string, body []byte, 
 		return nil, errors.New("normalized inventory exceeds API limit")
 	}
 	var wait time.Duration
-	for attempt := 0; attempt < 6; attempt++ {
+	for attempt := 0; attempt <= burstRetryLimit; attempt++ {
 		if attempt > 0 {
 			diagnostics.Event(ctx, "API_RETRY")
 			var jitter [1]byte
@@ -417,10 +417,12 @@ func distributionRelease(c Component) string {
 	return c.Distribution + "-" + v
 }
 
+const burstRetryLimit = 10
+
 // Only explicit transient sync contention may consume the extra attempts.
 // 503s, transport failures and ordinary quotas retain their smaller budget.
 func retryDelay(method, header string, body []byte, attempt int) time.Duration {
-	if attempt >= 5 {
+	if attempt >= burstRetryLimit {
 		return 0
 	}
 	var reply struct {

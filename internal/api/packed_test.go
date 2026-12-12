@@ -196,9 +196,9 @@ func TestOnlyTemporarySyncContentionHasAnExtendedRetryBudget(t *testing.T) {
 	busy := []byte(`{"error":"SYNC_BUSY"}`)
 	burst := []byte(`{"message":"Too Many Requests"}`)
 	for _, method := range []string{"GET", "PUT"} {
-		for n := 0; n < 6; n++ {
+		for n := 0; n <= 10; n++ {
 			want := 2 * time.Second
-			if n == 5 {
+			if n == 10 {
 				want = 0
 			}
 			if retryDelay(method, "2", busy, n) != want || retryDelay(method, "", burst, n) != want {
