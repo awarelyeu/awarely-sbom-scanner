@@ -18,13 +18,13 @@ The credential fixes application/source/tenant on the server. Sync replaces only
 
 The CLI reads the current source revision and commits with `If-Match`. Another writer wins safely: a stale revision returns HTTP 409 and the CLI exits 6. Inspect/recollect before retrying. For explicit automation, use `--expected-revision REV --idempotency-key KEY` (16–80 letters/digits/underscore/hyphen). Transport/503 retries reuse the same request/revision/key, with bounded backoff. Replay records are retained for at least 24 hours while present; reuse with a different payload fails. A new CLI invocation creates a new key unless one is provided.
 
-In the development build, a source sync can retry a short `SYNC_BUSY` response or a standard gateway burst rejection up to five times, with randomized delays. Other transient errors have at most two retries. The CLI respects the existing deadline and server delay, preserves the original body, revision and idempotency key and never retries a revision conflict.
+In v0.14.0, a source sync can retry a short `SYNC_BUSY` response or a standard gateway burst rejection up to five times, with randomized delays. Other transient errors have at most two retries. The CLI respects the existing deadline and server delay, preserves the original body, revision and idempotency key and never retries a revision conflict.
 
 An uncertain transport failure may occur after a commit. If exact retry reconciliation is needed, retain an explicit revision/key outside the CLI. The next ordinary sync reads the latest revision and replaces the same source; it does not append duplicates. If saving the local receipt fails after the API committed, exit 4 does not roll back the server. Fix the output location and inspect the inventory.
 
 Partial snapshots cannot sync, including package.json fallbacks, requirements files or unresolved workspace entries. Use local upload/check to review these inputs. Empty source replacement requires `--allow-empty`; otherwise deletion is refused. Revoking a token does not delete its inventory. Clearing a source requires a new complete empty snapshot and explicit confirmation. Organization deletion disables machine access and deletes its managed inventory.
 
-## Large inventory pilot in the development build
+## Large inventory pilot
 
 The server must enable the organization before a large source can be submitted. Local collection and selected CycloneDX imports support up to 50,000 entries and 40 MiB. A normalized snapshot above 5,000 entries or 2 MiB uses one checksummed, gzip-compressed JSON request. The 2 MiB wire limit remains in effect. The expanded source and the normalized organization inventory each have a 24 MiB limit. A pilot organization may store up to 50,000 unique components and 100,000 occurrences across all Scanner sources, subject to storage limits.
 

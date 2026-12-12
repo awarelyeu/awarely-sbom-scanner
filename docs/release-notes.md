@@ -1,3 +1,9 @@
+# v0.14.0 — Large inventories and concurrent syncs
+
+Collect or import up to 50,000 component entries locally within 40 MiB. Organizations enabled for the large inventory pilot can transfer larger snapshots and verify compressed check results. Default Monitor limits remain unchanged. Review [the request and storage limits](api.md#large-inventory-pilot) before a large sync.
+
+Concurrent syncs back off on temporary contention and reuse the original revision and idempotency key. A conflicting source revision still requires review. Incomplete results and components without an assessment remain explicit.
+
 # v0.13.0 — Scheduled Linux host inventory
 
 Enable a systemd service with a source-scoped Scanner credential. The official binary collects all installed packages and the booted kernel, checks the source revision, and syncs after package changes, boot and every six hours. The status command shows the last accepted receipt and most recent attempt. Linux amd64 and arm64 binaries use Go 1.27.5.

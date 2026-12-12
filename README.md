@@ -7,7 +7,7 @@ Generate a local **CycloneDX SBOM** from application manifests or a focused sele
 
 Built for [Awarely Monitor](https://monitor.awarely.ro/en), with a standalone local workflow you can inspect and use independently.
 
-**Stable release: v0.13.0 for Linux amd64 and arm64.** Local collection is independent of an account. Remote operations require Awarely Monitor Pro and a scoped machine credential created by an organization manager with MFA. The Jenkins integration is maintained in the dedicated [awarely-scan-plugin repository](https://github.com/jenkinsci/awarely-scan-plugin) with separate versions and verified releases.
+**Stable release: v0.14.0 for Linux amd64 and arm64.** Local collection is independent of an account. Remote operations require Awarely Monitor Pro and a scoped machine credential created by an organization manager with MFA. The Jenkins integration is maintained in the dedicated [awarely-scan-plugin repository](https://github.com/jenkinsci/awarely-scan-plugin) with separate versions and verified releases.
 
 | Workflow | Available |
 | --- | --- |
@@ -187,7 +187,7 @@ Use a new output path for each operation. Do not put tokens in command arguments
 
 A successful `check` means the requested comparison finished, not that the application is secure. Inspect `matches`, component precision and `coverage.unevaluated`. An empty result does not cover unsupported inventories or vulnerabilities missing from the available advisory data. Application dependency checks retain their stated reporting window.
 
-The [development capacity guide](docs/api.md#large-inventory-pilot-in-the-development-build) describes the optional large-inventory protocol. Published v0.13.0 clients retain their original limits.
+The [capacity guide](docs/api.md#large-inventory-pilot) describes the optional large-inventory protocol. Published v0.13.0 clients retain their original limits.
 
 ## Security and development
 
