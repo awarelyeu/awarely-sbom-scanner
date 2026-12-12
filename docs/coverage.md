@@ -55,11 +55,11 @@ RPM PURLs retain distribution release, architecture and full epoch/version/relea
 | Retained RPM capabilities / dependency work steps | 250,000 / 2,000,000 |
 | os-release | 64 KiB |
 | JSON nesting | 16 |
-| JSON values | 150,000 |
+| JSON values | 150,000 for project manifests, 2,500,000 for selected SBOMs and check reports |
 | JSON member name / string | 1 KiB / 16 KiB |
 | Text line / dpkg retained field | 64 KiB |
-| Unique components | 5,000 |
-| Serialized output | 5 MiB |
+| Local components | 50,000 |
+| Selected CycloneDX input, Syft output and serialized local inventory | 40 MiB each |
 | Application name | 120 bytes, no control/format characters |
 | Deadline | 60 seconds by default, maximum 300 |
 
@@ -79,13 +79,13 @@ Rocky Linux and AlmaLinux checks cover 8/9/10 on x86_64/aarch64, plus noarch pac
 
 The same RPM reader supports Amazon Linux 2023 and Amazon Linux 2, including SQLite/WAL and Berkeley DB databases. `ID=amzn` is required; `ID_LIKE` never substitutes for the actual distribution.
 
-Amazon Linux 2023 checks use official core-repository ALAS advisories with exact package name, architecture and RPM EVR. Updating a pinned release may require selecting a newer repository release. Amazon Linux 2 is end-of-life: inventory and sync work, but checks return an explicit end-of-life assessment gap. Neither an unevaluated package nor an empty match list certifies safety.
+Amazon Linux 2023 checks use official core-repository ALAS advisories with exact package name, architecture and RPM EVR. When Monitor can identify the exact RPM in the official core repository but cannot map it to a CVE advisory, it returns `AMAZON_CORE_NO_CVE_ADVISORY`. Treat that component as unevaluated. Updating a pinned release may require selecting a newer repository release. Amazon Linux 2 is end-of-life: inventory and sync work, but checks return an explicit end-of-life assessment gap. Neither an unevaluated package nor an empty match list certifies safety.
 
 References: [ALAS metadata](https://docs.aws.amazon.com/linux/al2023/ug/alas.html), [AL2023 support](https://docs.aws.amazon.com/linux/al2023/ug/release-cadence.html), [AL2 end of life](https://docs.aws.amazon.com/AL2/latest/relnotes/relnotes-20260825.html).
 
 ## External application SBOMs
 
-`import` accepts CycloneDX JSON 1.4–1.7, including nested components, under the existing 5 MiB / 5,000 component and JSON complexity limits. Maven coordinates preserve case and namespace. Default Maven packaging qualifiers are accepted; classifiers/custom qualifiers make the input partial. Imported packages carry `imported-sbom` evidence, never an installed or resolved-lockfile claim. Metadata, paths and external URLs are not forwarded. See the [Syft guide](how-to.md#syft) for all supported ecosystem identities and explicit CVE coverage.
+`import` accepts CycloneDX JSON 1.4–1.7, up to 40 MiB and 50,000 component entries, including nested entries. JSON complexity limits also apply. Maven coordinates preserve case and namespace. Default Maven packaging qualifiers are accepted; classifiers/custom qualifiers make the input partial. Imported packages carry `imported-sbom` evidence, never an installed or resolved-lockfile claim. Metadata, paths and external URLs are not forwarded. See the [Syft guide](how-to.md#syft) for all supported ecosystem identities and explicit CVE coverage.
 
 ## NuGet and Go application assessment
 

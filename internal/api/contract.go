@@ -43,7 +43,7 @@ func ReadSnapshot(ctx context.Context, path string) (Snapshot, error) {
 		return snapshot, errors.New("cannot open SBOM directory")
 	}
 	defer root.Close()
-	b, err := safeio.ReadRegular(ctx, root, filepath.Base(path), inventory.MaxManifestBytes)
+	b, err := safeio.ReadRegular(ctx, root, filepath.Base(path), inventory.MaxOutputBytes)
 	if err != nil {
 		return snapshot, errors.New("cannot safely read SBOM")
 	}
@@ -52,7 +52,7 @@ func ReadSnapshot(ctx context.Context, path string) (Snapshot, error) {
 
 func DecodeSnapshot(ctx context.Context, b []byte) (Snapshot, error) {
 	var snapshot Snapshot
-	if err := inventory.ValidateJSON(ctx, b); err != nil {
+	if err := inventory.ValidateSBOM(ctx, b); err != nil {
 		return snapshot, err
 	}
 	var bom struct {
@@ -67,8 +67,11 @@ func DecodeSnapshot(ctx context.Context, b []byte) (Snapshot, error) {
 		return snapshot, errors.New("expected bounded CycloneDX 1.6 inventory with a components array")
 	}
 	var components []inventory.Component
-	if json.Unmarshal(bom.Components, &components) != nil || len(components) > inventory.MaxComponents {
+	if json.Unmarshal(bom.Components, &components) != nil {
 		return snapshot, errors.New("expected bounded CycloneDX 1.6 inventory with a components array")
+	}
+	if len(components) > inventory.MaxComponents {
+		return snapshot, errors.New("inventory exceeds 50,000 components; no data was sent")
 	}
 	coverage := "partial"
 	coverageFound := false
