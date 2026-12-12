@@ -17,6 +17,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -89,14 +90,23 @@ func (c *Client) request(ctx context.Context, method, path string, body []byte, 
 	if len(body) > 2<<20 {
 		return nil, errors.New("normalized inventory exceeds API limit")
 	}
-	for attempt := 0; attempt < 3; attempt++ {
+	var wait time.Duration
+	for attempt := 0; attempt <= burstRetryLimit; attempt++ {
 		if attempt > 0 {
 			diagnostics.Event(ctx, "API_RETRY")
 			var jitter [1]byte
 			if _, err := rand.Read(jitter[:]); err != nil {
 				return nil, errors.New("cannot schedule retry")
 			}
-			timer := time.NewTimer(time.Duration(250*(1<<attempt)+int(jitter[0])) * time.Millisecond)
+			// Spread contending machines over a wider interval on each retry.
+			// Never reserve a slot beyond the caller's deadline.
+			window := 1 << min(attempt, 4)
+			backoff := wait + time.Duration((250+int(jitter[0]))*window)*time.Millisecond
+			if deadline, ok := ctx.Deadline(); ok && time.Until(deadline) <= backoff {
+				return nil, context.DeadlineExceeded
+			}
+			timer := time.NewTimer(backoff)
+			wait = 0
 			select {
 			case <-ctx.Done():
 				timer.Stop()
@@ -131,6 +141,15 @@ func (c *Client) request(ctx context.Context, method, path string, body []byte, 
 		if readErr != nil || len(b) > MaxResponse {
 			return nil, errors.New("API response exceeds limit or is incomplete")
 		}
+		if response.StatusCode == http.StatusTooManyRequests {
+			// Respect server backoff and the caller's deadline. Never refresh the
+			// source revision or generate a new idempotency key during a retry.
+			wait = retryDelay(method, response.Header.Get("Retry-After"), b, attempt)
+			deadline, bounded := ctx.Deadline()
+			if wait > 0 && bounded && time.Until(deadline) > wait+time.Duration(1<<min(attempt+1, 4))*time.Second+time.Second {
+				continue
+			}
+		}
 		if response.StatusCode == 503 && attempt < 2 {
 			continue
 		}
@@ -147,7 +166,11 @@ func (c *Client) request(ctx context.Context, method, path string, body []byte, 
 		if !strings.HasPrefix(strings.ToLower(response.Header.Get("Content-Type")), "application/json") || response.Header.Get("Content-Encoding") != "" {
 			return nil, errors.New("API returned unsupported content")
 		}
-		if inventory.ValidateJSON(ctx, b) != nil {
+		validate := inventory.ValidateJSON
+		if method == "POST" && path == "/v1/asset-checks" {
+			validate = inventory.ValidateCheck
+		}
+		if validate(ctx, b) != nil {
 			return nil, errors.New("API returned invalid or overly complex JSON")
 		}
 		return b, nil
@@ -156,11 +179,14 @@ func (c *Client) request(ctx context.Context, method, path string, body []byte, 
 }
 func (c *Client) Check(ctx context.Context, s Snapshot) ([]byte, error) {
 	s.RunningKernel = "" // The check endpoint evaluates packages independently of the booted kernel.
-	b, err := json.Marshal(s)
+	b, err := syncBody(s)
 	if err != nil {
 		return nil, err
 	}
-	result, err := c.request(ctx, "POST", "/v1/asset-checks", b, nil)
+	result, err := c.request(ctx, "POST", "/v1/asset-checks", b, map[string]string{"X-Awarely-Check-Format": "gzip-json-v1"})
+	if err == nil {
+		result, err = unpackResult(ctx, result)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -222,8 +248,9 @@ func (c *Client) Check(ctx context.Context, s Snapshot) ([]byte, error) {
 	}
 	seen := map[string]bool{}
 	componentMatches := 0
+	vulnerabilityID := regexp.MustCompile(`^(CVE-[0-9]{4}-[0-9]{4,}|GHSA-[A-Za-z0-9-]{14})$`)
 	for _, match := range check.Matches {
-		if !regexp.MustCompile(`^(CVE-[0-9]{4}-[0-9]{4,}|GHSA-[A-Za-z0-9-]{14})$`).MatchString(match.CVEID) || seen[match.CVEID] || len(match.Components) == 0 {
+		if !vulnerabilityID.MatchString(match.CVEID) || seen[match.CVEID] || len(match.Components) == 0 {
 			return nil, invalid
 		}
 		seen[match.CVEID] = true
@@ -353,7 +380,7 @@ func (c *Client) Sync(ctx context.Context, s Snapshot, revision, key string, all
 	if allowEmpty {
 		headers["X-Awarely-Allow-Empty"] = "true"
 	}
-	b, err := json.Marshal(s)
+	b, err := syncBody(s)
 	if err != nil {
 		return nil, err
 	}
@@ -388,4 +415,33 @@ func distributionRelease(c Component) string {
 		v = strings.SplitN(v, ".", 2)[0]
 	}
 	return c.Distribution + "-" + v
+}
+
+const burstRetryLimit = 10
+
+// Only explicit transient sync contention may consume the extra attempts.
+// 503s, transport failures and ordinary quotas retain their smaller budget.
+func retryDelay(method, header string, body []byte, attempt int) time.Duration {
+	if attempt >= burstRetryLimit {
+		return 0
+	}
+	var reply struct {
+		Message string `json:"message"`
+		Error   string `json:"error"`
+	}
+	valid := json.Unmarshal(body, &reply) == nil
+	sync := method == http.MethodGet || method == http.MethodPut
+	gateway := sync && valid && header == "" && reply.Error == "" && reply.Message == "Too Many Requests"
+	busy := sync && valid && reply.Error == "SYNC_BUSY" && header == "2"
+	if attempt >= 2 && !busy && !gateway {
+		return 0
+	}
+	if gateway {
+		return 2 * time.Second
+	}
+	seconds, err := strconv.Atoi(header)
+	if err != nil || seconds < 1 || seconds > 60 {
+		return 0
+	}
+	return time.Duration(seconds) * time.Second
 }

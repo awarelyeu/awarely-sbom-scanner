@@ -4,7 +4,7 @@ Urmează traseul simplu: pregătești Linux, instalezi scannerul, alegi din meni
 
 [English](how-to.md) · [Română](how-to.ro.md)
 
-Release: `v0.13.0`
+Release: `v0.14.0`
 
 - [Începe aici: prima scanare în 4 pași](#start-here)
 - [Start: instalare simplificată, o singură dată](#quick-install)
@@ -68,7 +68,7 @@ Descarcă și citește installerul oficial (în less, apasă q pentru a ieși), 
 
 ```sh
 curl --proto '=https' --proto-redir '=https' --tlsv1.2 -fL \
-  https://github.com/awarelyeu/awarely-sbom-scanner/releases/download/v0.13.0/install.sh \
+  https://github.com/awarelyeu/awarely-sbom-scanner/releases/download/v0.14.0/install.sh \
   -o awarely-install.sh
 # Review the installer before running it.
 less awarely-install.sh
@@ -133,7 +133,7 @@ Dacă noul scanner creează o problemă, revino la unicul binar anterior cu coma
 "$HOME/.local/bin/awarely-scan" update --rollback
 ```
 
-Instalările stabile primesc doar versiuni stabile. O instalare prerelease vede și prerelease-uri mai noi. Opțiuni avansate: update --version v0.13.0 alege un release publicat mai nou, exact; update --prerelease include explicit preview-uri; update --yes elimină confirmarea pentru automatizări controlate. Revenirea la o versiune mai veche se face prin rollback. update --help afișează opțiunile.
+Instalările stabile primesc doar versiuni stabile. O instalare prerelease vede și prerelease-uri mai noi. Opțiuni avansate: update --version v0.14.0 alege un release publicat mai nou, exact; update --prerelease include explicit preview-uri; update --yes elimină confirmarea pentru automatizări controlate. Revenirea la o versiune mai veche se face prin rollback. update --help afișează opțiunile.
 
 La o eroare de descărcare, verificare, permisiuni sau pornire, rezolvă cauza afișată și reîncearcă; nu ocoli verificarea. Codul de ieșire 7 indică o eroare de actualizare. Dacă rulează alt update, așteaptă. Dacă mesajul spune că binarul a fost înlocuit, dar scrierea directorului pe disc a eșuat, verifică version înainte de a reîncerca. Actualizarea cere un executabil real numit awarely-scan, într-un director deținut de utilizator, cu directoare părinte de încredere, fără drepturi de scriere pentru alți utilizatori; instalările prin link simbolic sunt refuzate.
 
@@ -384,7 +384,7 @@ for tool in curl tar sha256sum awk gh; do
 done
 gh attestation verify --help >/dev/null || { echo 'STOP: update GitHub CLI (step 2).' >&2; exit 1; }
 cd "$SCAN_WORK"
-SCAN_VERSION=v0.13.0
+SCAN_VERSION=v0.14.0
 case "$(uname -m)" in
   x86_64) SCAN_ARCH=amd64 ;;
   aarch64|arm64) SCAN_ARCH=arm64 ;;
@@ -997,6 +997,8 @@ Păstrează tokenul aceleiași surse și același scop de colectare. Pentru apli
 
 ## 14. Limite și reîncercări
 
+Limitele implicite ale serviciului apar mai jos. Organizațiile din pilot pot sincroniza până la 50.000 de componente unice. Cererea trebuie să încapă în 2 MiB după împachetare și inventarul normalizat în 24 MiB. Raportul poate avea până la 32 MiB după decomprimare. Se aplică și celelalte limite.
+
 | Limită | Valoare |
 | --- | --- |
 | Cerere API | 5.000 componente; 2 MiB JSON normalizat |
@@ -1007,9 +1009,9 @@ Păstrează tokenul aceleiași surse și același scop de colectare. Pentru apli
 | Operații simultane | 2 per organizație și operație |
 | Răspuns verificare | 5 MiB; 2.000 identificatori de aviz; 10.000 potriviri de componente |
 | Token | 1–90 zile; 100 tokenuri active |
-| Rezultat local | 5.000 componente; 5 MiB |
+| Rezultat local | 50.000 de componente, 40 MiB |
 
-Bugetele scannerului sunt separate de cota lunară a API-ului general CVE. Alte limite ale serviciului pot întoarce 429. CLI-ul nu reîncearcă automat 429 sau conflictul de revizie 409. Respectă Retry-After și distribuie rulările în timp. Rezultatele prea mari sunt refuzate explicit, fără trunchiere. Un catalog vechi/corupt/indisponibil produce eroare, nu raport curat.
+CLI-ul reîncearcă răspunsurile temporare HTTP 429 în limita timpului disponibil și respectă întârzierea indicată. Decalează sarcinile programate. Un conflict de revizie (409) cere verificare. Rezultatele prea mari și cataloagele expirate sau corupte produc erori explicite.
 
 Sync citește revizia și folosește o cheie de idempotență. Reîncercările limitate la transport/503 păstrează aceeași cerere. La 409, verifică/recolectează înainte de reîncercare; nu suprascrie orbește altă actualizare. Pentru automatizare controlată există --expected-revision și --idempotency-key. Lipsa confirmării locale după o eroare de rețea/scriere nu dovedește eșecul salvării remote; verifică sursa înainte de repetare. Consultă documentația API pentru contractul complet.
 

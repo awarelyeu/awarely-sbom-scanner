@@ -22,11 +22,11 @@ func Import(ctx context.Context, path string) (Result, error) {
 		return r, errors.New("cannot open SBOM directory")
 	}
 	defer root.Close()
-	data, err := safeio.ReadRegular(ctx, root, filepath.Base(path), MaxManifestBytes)
+	data, err := safeio.ReadRegular(ctx, root, filepath.Base(path), MaxOutputBytes)
 	if err != nil {
 		return r, errors.New("cannot safely read SBOM")
 	}
-	if err = ValidateJSON(ctx, data); err != nil {
+	if err = ValidateSBOM(ctx, data); err != nil {
 		return r, err
 	}
 	type entry struct {

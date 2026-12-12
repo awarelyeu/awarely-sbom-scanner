@@ -88,17 +88,32 @@ func TestArchiveOnlyExtractsRegularPinnedExecutable(t *testing.T) {
 func TestCacheRefusesSymlinkPermissionsAndTamper(t *testing.T) {
 	dir := t.TempDir()
 	cache := filepath.Join(dir, "cache")
-	os.Symlink(dir, cache)
+	if err := os.Symlink(dir, cache); err != nil {
+		t.Fatal(err)
+	}
 	if _, e := Cached(context.Background(), cache); e == nil {
 		t.Fatal("cache symlink accepted")
 	}
-	os.Remove(cache)
-	os.Mkdir(cache, 0755)
+	if err := os.Remove(cache); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(cache, 0700); err != nil {
+		t.Fatal(err)
+	}
+	// A restrictive umask can turn Mkdir(0755) into a private directory.
+	// Set the intended fixture permissions explicitly inside the test directory.
+	if err := os.Chmod(cache, 0755); err != nil {
+		t.Fatal(err)
+	}
 	if _, e := Cached(context.Background(), cache); e == nil {
 		t.Fatal("public cache accepted")
 	}
-	os.Chmod(cache, 0700)
-	os.WriteFile(filepath.Join(cache, archiveName()), []byte("tampered"), 0600)
+	if err := os.Chmod(cache, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(cache, archiveName()), []byte("tampered"), 0600); err != nil {
+		t.Fatal(err)
+	}
 	if _, e := Cached(context.Background(), cache); e == nil {
 		t.Fatal("tampered archive accepted")
 	}

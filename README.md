@@ -7,7 +7,7 @@ Generate a local **CycloneDX SBOM** from application manifests or a focused sele
 
 Built for [Awarely Monitor](https://monitor.awarely.ro/en), with a standalone local workflow you can inspect and use independently.
 
-**Stable release: v0.13.0 for Linux amd64 and arm64.** Local collection is independent of an account. Remote operations require Awarely Monitor Pro and a scoped machine credential created by an organization manager with MFA. The Jenkins integration is maintained in the dedicated [awarely-scan-plugin repository](https://github.com/jenkinsci/awarely-scan-plugin) with separate versions and verified releases.
+**Stable release: v0.14.0 for Linux amd64 and arm64.** Local collection is independent of an account. Remote operations require Awarely Monitor Pro and a scoped machine credential created by an organization manager with MFA. The Jenkins integration is maintained in the dedicated [awarely-scan-plugin repository](https://github.com/jenkinsci/awarely-scan-plugin) with separate versions and verified releases.
 
 | Workflow | Available |
 | --- | --- |
@@ -186,6 +186,8 @@ Use a new output path for each operation. Do not put tokens in command arguments
 `sync` refuses partial inventories and requires `--allow-empty` to deliberately clear a source. The server preserves other sources and manual imports, merges shared components, and checks revisions to prevent lost updates. It does not send retrospective emails; new CVEs follow the organization's saved alert configuration. Read [API modes, limits and retry behavior](docs/api.md) before automation.
 
 A successful `check` means the requested comparison finished, not that the application is secure. Inspect `matches`, component precision and `coverage.unevaluated`. An empty result does not cover unsupported inventories or vulnerabilities missing from the available advisory data. Application dependency checks retain their stated reporting window.
+
+The [capacity guide](docs/api.md#large-inventory-pilot) describes the optional large-inventory protocol. Published v0.13.0 clients retain their original limits.
 
 ## Security and development
 

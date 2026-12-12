@@ -12,9 +12,10 @@ import (
 	"unicode/utf8"
 )
 
-const MaxComponents = 5000
+const MaxComponents = 50000
 const MaxManifestBytes = 5 << 20
-const MaxOutputBytes = 5 << 20
+const MaxOutputBytes = 40 << 20
+const MaxCheckBytes = 32 << 20
 
 // Legacy npm packages may contain uppercase letters; PURL identities preserve case.
 var npmName = regexp.MustCompile(`^(?:@[A-Za-z0-9][A-Za-z0-9._-]*/)?[A-Za-z0-9][A-Za-z0-9._-]*$`)

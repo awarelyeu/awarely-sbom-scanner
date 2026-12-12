@@ -18,11 +18,19 @@ The credential fixes application/source/tenant on the server. Sync replaces only
 
 The CLI reads the current source revision and commits with `If-Match`. Another writer wins safely: a stale revision returns HTTP 409 and the CLI exits 6. Inspect/recollect before retrying. For explicit automation, use `--expected-revision REV --idempotency-key KEY` (16–80 letters/digits/underscore/hyphen). Transport/503 retries reuse the same request/revision/key, with bounded backoff. Replay records are retained for at least 24 hours while present; reuse with a different payload fails. A new CLI invocation creates a new key unless one is provided.
 
+In v0.14.0, a source sync can retry a short `SYNC_BUSY` response or a standard gateway burst rejection up to ten times, with randomized delays. Other transient errors have at most two retries. The CLI respects the existing deadline and server delay, preserves the original body, revision and idempotency key and never retries a revision conflict.
+
 An uncertain transport failure may occur after a commit. If exact retry reconciliation is needed, retain an explicit revision/key outside the CLI. The next ordinary sync reads the latest revision and replaces the same source; it does not append duplicates. If saving the local receipt fails after the API committed, exit 4 does not roll back the server. Fix the output location and inspect the inventory.
 
 Partial snapshots cannot sync, including package.json fallbacks, requirements files or unresolved workspace entries. Use local upload/check to review these inputs. Empty source replacement requires `--allow-empty`; otherwise deletion is refused. Revoking a token does not delete its inventory. Clearing a source requires a new complete empty snapshot and explicit confirmation. Organization deletion disables machine access and deletes its managed inventory.
 
-## Limits and errors
+## Large inventory pilot
+
+The server must enable the organization before a large source can be submitted. Local collection and selected CycloneDX imports support up to 50,000 entries and 40 MiB. A normalized snapshot above 5,000 entries or 2 MiB uses one checksummed, gzip-compressed JSON request. The 2 MiB wire limit remains in effect. The expanded source and the normalized organization inventory each have a 24 MiB limit. A pilot organization may store up to 50,000 unique components and 100,000 occurrences across all Scanner sources, subject to storage limits.
+
+For a check the client negotiates `gzip-json-v1`. The client verifies the complete response, including the expanded byte count, SHA-256, component identities and evidence indices. The pilot allows up to 12,000 advisories, 60,000 component matches, 32 MiB expanded and 5 MiB on the wire. The first limit reached applies. If a check returns `RESULT_LIMIT`, use an authorized source sync and the asynchronous 12-month report in Monitor. Inspect gaps before deciding that a version is unaffected.
+
+## Default service limits and errors
 
 | Boundary | Limit |
 | --- | --- |
@@ -36,7 +44,7 @@ Partial snapshots cannot sync, including package.json fallbacks, requirements fi
 | In-flight requests | 2 per organization per operation |
 | Catalog freshness | At most 48 hours |
 
-Global gateway/concurrency limits may also return 429 during load. Respect `Retry-After`; the CLI does not automatically retry a 429 or 409. Size/resource limits return an error instead of a truncated success. A stale, corrupt or unavailable catalog returns failure, not an all-clear. 401 indicates invalid/expired/revoked credentials; 403 indicates insufficient scope or changed access; 422 rejects incomplete or unconfirmed empty snapshots.
+Global gateway/concurrency limits may also return 429 during load. The development client respects a numeric `Retry-After` of 1–60 seconds within the remaining deadline. Only explicit `SYNC_BUSY` and gateway burst responses on sync can receive up to ten retries with increasing jitter. Other transient errors retain at most two retries. Retries reuse the original revision, body and idempotency key. A 409 requires reviewing the source revision. Size/resource limits return an error instead of a truncated success. A stale, corrupt or unavailable catalog returns failure, not an all-clear. 401 indicates invalid/expired/revoked credentials; 403 indicates insufficient scope or changed access; 422 rejects incomplete or unconfirmed empty snapshots.
 
 There is no `--insecure`, redirect following, automatic credential discovery, project execution or background upload during local collection. The optional Linux automation service explicitly runs source-scoped synchronization. Credentials and outputs must be protected as sensitive files. The default origin is supplied in your downloaded configuration, not discovered from repository contents.
 

@@ -13,7 +13,23 @@ import (
 // including equivalent escaped names. Unknown project fields are validated
 // but never copied to the inventory.
 func ValidateJSON(ctx context.Context, b []byte) error {
-	if len(b) > MaxManifestBytes || !utf8.Valid(b) {
+	return validateJSON(ctx, b, MaxManifestBytes, 150000, 16384)
+}
+
+// Use the larger budget only for selected SBOMs. Keep generic project input
+// and HTTP response limits unchanged.
+func ValidateSBOM(ctx context.Context, b []byte) error {
+	return validateJSON(ctx, b, MaxOutputBytes, 2500000, 16384)
+}
+
+// ValidateCheck allows catalog descriptions up to 64,000 UTF-16 code units
+// while keeping credential, manifest and collector text limits independent.
+func ValidateCheck(ctx context.Context, b []byte) error {
+	return validateJSON(ctx, b, MaxCheckBytes, 2500000, 256000)
+}
+
+func validateJSON(ctx context.Context, b []byte, maxBytes, maxNodes, maxString int) error {
+	if len(b) > maxBytes || !utf8.Valid(b) {
 		return errors.New("invalid or oversized JSON")
 	}
 	d := json.NewDecoder(bytes.NewReader(b))
@@ -25,14 +41,14 @@ func ValidateJSON(ctx context.Context, b []byte) error {
 			return err
 		}
 		nodes++
-		if depth > 16 || nodes > 150000 {
+		if depth > 16 || nodes > maxNodes {
 			return errors.New("JSON complexity limit exceeded")
 		}
 		t, err := d.Token()
 		if err != nil {
 			return errors.New("invalid JSON")
 		}
-		if s, ok := t.(string); ok && len(s) > 16384 {
+		if s, ok := t.(string); ok && len(s) > maxString {
 			return errors.New("JSON string limit exceeded")
 		}
 		if delim, ok := t.(json.Delim); ok {

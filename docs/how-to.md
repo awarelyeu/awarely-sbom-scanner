@@ -4,7 +4,7 @@ Follow the simple path: prepare Linux, install the scanner, choose from its menu
 
 [English](how-to.md) · [Română](how-to.ro.md)
 
-Release: `v0.13.0`
+Release: `v0.14.0`
 
 - [Start here: your first scan in 4 steps](#start-here)
 - [Start: simplified one-time installation](#quick-install)
@@ -68,7 +68,7 @@ Download and review the official installer (press q to exit less), then run it. 
 
 ```sh
 curl --proto '=https' --proto-redir '=https' --tlsv1.2 -fL \
-  https://github.com/awarelyeu/awarely-sbom-scanner/releases/download/v0.13.0/install.sh \
+  https://github.com/awarelyeu/awarely-sbom-scanner/releases/download/v0.14.0/install.sh \
   -o awarely-install.sh
 # Review the installer before running it.
 less awarely-install.sh
@@ -133,7 +133,7 @@ If the new scanner causes a problem, restore the single previous binary with the
 "$HOME/.local/bin/awarely-scan" update --rollback
 ```
 
-Stable installations stay on stable releases. An existing prerelease also receives newer prereleases. Advanced choices: update --version v0.13.0 selects an exact newer published release; update --prerelease explicitly includes previews; update --yes skips the confirmation for trusted automation. Downgrades require rollback. update --help lists the options.
+Stable installations stay on stable releases. An existing prerelease also receives newer prereleases. Advanced choices: update --version v0.14.0 selects an exact newer published release; update --prerelease explicitly includes previews; update --yes skips the confirmation for trusted automation. Downgrades require rollback. update --help lists the options.
 
 On a download, verification, permission or startup failure, resolve the reported cause and retry; do not bypass verification. Exit code 7 identifies an update failure. If another update is running, wait for it. A message saying the binary was replaced but a directory flush failed requires checking version before retrying. Update requires a real executable named awarely-scan in a user-owned directory with trusted, non-writable parent directories; symlink installations are refused.
 
@@ -384,7 +384,7 @@ for tool in curl tar sha256sum awk gh; do
 done
 gh attestation verify --help >/dev/null || { echo 'STOP: update GitHub CLI (step 2).' >&2; exit 1; }
 cd "$SCAN_WORK"
-SCAN_VERSION=v0.13.0
+SCAN_VERSION=v0.14.0
 case "$(uname -m)" in
   x86_64) SCAN_ARCH=amd64 ;;
   aarch64|arm64) SCAN_ARCH=arm64 ;;
@@ -997,6 +997,8 @@ Use the same source credential and collection scope as before. For applications 
 
 ## 14. Limits and safe retries
 
+Default service limits are shown below. Organizations enrolled in the large inventory pilot can sync up to 50,000 unique components. The request must fit in 2 MiB after packing and the normalized inventory in 24 MiB. A check can return up to 32 MiB after decompression. Other limits still apply.
+
 | Boundary | Limit |
 | --- | --- |
 | API request / cerere API | 5,000 components; 2 MiB normalized JSON |
@@ -1007,9 +1009,9 @@ Use the same source credential and collection scope as before. For applications 
 | Concurrent operations / operații simultane | 2 per organization per operation |
 | Check response / răspuns verificare | 5 MiB; 2,000 advisory IDs; 10,000 component matches |
 | Credential / token | 1–90 days; 100 active credentials |
-| Local output / rezultat local | 5,000 components; 5 MiB |
+| Local output / rezultat local | 50,000 components, 40 MiB |
 
-These scanner budgets are separate from the general CVE API monthly allowance. Other gateway limits can return 429. The CLI does not automatically retry 429 or revision conflict 409. Respect Retry-After; spread scheduled work. Oversized results fail explicitly rather than truncate. A stale/corrupt/unavailable catalog fails instead of returning a clean report.
+The CLI retries temporary HTTP 429 responses within its deadline and respects the indicated delay. Stagger scheduled jobs. A revision conflict (409) needs review. Oversized results and stale or damaged catalogs fail explicitly.
 
 Sync reads a revision and uses an idempotency key. Bounded transport/503 retries reuse that request. On 409, inspect/recollect before retrying; never blindly overwrite another writer. For controlled automation, --expected-revision and --idempotency-key can be supplied explicitly. A missing local receipt after network/output failure is not proof that the remote write failed; inspect the saved source before repeating. See API documentation for the full contract.
 

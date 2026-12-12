@@ -58,17 +58,17 @@ with tempfile.TemporaryDirectory(prefix="awarely-scan-test-") as folder:
     for mode in ["check", "sync"]:
         assert subprocess.run([str(binary), mode], capture_output=True, timeout=5).returncode == 2
     # Exercise the product limit without truncating or turning partial input into success.
-    packages = {f"node_modules/pkg-{i}": {"version": "1.2.3"} for i in range(5000)}
+    packages = {f"node_modules/pkg-{i}": {"version": "1.2.3"} for i in range(50000)}
     (app / "package-lock.json").write_text(json.dumps({"lockfileVersion": 3, "packages": packages}))
     large = root / "large.cdx.json"
     result = subprocess.run([str(binary), "app", "--path", str(app), "--output", str(large)], capture_output=True, timeout=15)
-    assert result.returncode == 0 and len(json.loads(large.read_text())["components"]) == 5000, result.stderr
+    assert result.returncode == 0 and len(json.loads(large.read_text())["components"]) == 50000, result.stderr
     packages["node_modules/over-limit"] = {"version": "1.2.3"}
     (app / "package-lock.json").write_text(json.dumps({"lockfileVersion": 3, "packages": packages}))
     over = root / "over-limit.cdx.json"
     result = subprocess.run([str(binary), "app", "--path", str(app), "--output", str(over)], capture_output=True, timeout=15)
     assert result.returncode == 2 and not over.exists(), result.stderr
-    print("PASS: 5,000 components exported; over-limit input rejected without publication")
+    print("PASS: 50,000 components exported and 50,001 rejected without publication")
     print("PASS: local export, privacy, no script execution, no overwrite, remote modes require explicit arguments")
     if trace.exists():
         print("PASS: Linux syscall trace contains zero network calls and zero child processes")

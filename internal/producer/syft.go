@@ -295,7 +295,7 @@ func Scan(parent context.Context, cache, target, kind string) (inventory.Result,
 	cmd := exec.CommandContext(ctx, executable, "scan", "dir:"+path, "--config", config, "--source-name", "application", "--source-version", "1.0.0", "--select-catalogers", catalogers, "-o", "cyclonedx-json")
 	cmd.Dir = work
 	cmd.Env = []string{"HOME=" + work, "XDG_CONFIG_HOME=" + work, "XDG_CACHE_HOME=" + work, "TMPDIR=" + work, "PATH=" + filepath.Join(work, "no-executables"), "LANG=C", "LC_ALL=C"}
-	cmd.Stdout = &boundedWriter{output, inventory.MaxManifestBytes, cancel}
+	cmd.Stdout = &boundedWriter{output, inventory.MaxOutputBytes, cancel}
 	cmd.Stderr = &boundedWriter{io.Discard, 64 << 10, cancel}
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
