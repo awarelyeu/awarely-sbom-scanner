@@ -61,6 +61,8 @@ Follow the complete verified-installation and Java workflow: [English](docs/how-
 
 Run `awarely-scan validate --input application.cdx.json` to check the inventory profile locally. Use `--author "Release team"` when generating a file to declare an author. See [document metadata and SBOM types](docs/api.md#document-metadata) for coverage and interpretation.
 
+After [verifying the release archive](docs/releases.md), check its Build SBOM against the extracted binary with `awarely-scan validate --input binary-sbom.cdx.json --artifact ./awarely-scan --binding sbom-binding.json`. This offline check requires all three files from the same release and architecture.
+
 ## Guided quick start
 
 After [verified installation](docs/how-to.md#quick-install), run:

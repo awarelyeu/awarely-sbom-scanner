@@ -23,6 +23,18 @@ Use the exact filenames on the release. Verification must succeed for the expect
 
 Stop on any verification error. Extract into a directory you own and run the binary as your regular user. Local collection never needs an Awarely API token or an installer running as root. See the [complete walkthrough](how-to.md#install) for prerequisites, copyable commands, success checks and recovery steps.
 
+## Check the Build SBOM
+
+After authenticating the archive, use a trusted scanner with binding support from the extraction directory.
+
+```sh
+awarely-scan validate --input binary-sbom.cdx.json --artifact ./awarely-scan --binding sbom-binding.json
+```
+
+The scanner compares SHA-256 over the exact bytes of the binary and the SBOM with the detached binding. It compares the binary digest with the single SHA-256 of the CycloneDX root component. The product, release version, source commit and target must also agree. Each architecture has its own binding. A different binary, a reformatted SBOM or an inconsistent release record fails validation with exit code 2.
+
+The artifact must be a non-empty regular file of at most 1 GiB. The binding is limited to 16 KiB. File paths are supplied explicitly. A matching set establishes consistency only. Check the release provenance independently, since replacing all three files together can produce a consistent set. Earlier archives without a binding still support the existing checksum and provenance checks.
+
 ## Maintainer process
 
 CI must pass for the exact commit before a maintainer creates a `v*` release tag. The release workflow re-runs tests and security checks, builds with the pinned Go version, packages license notices and publishes signed build provenance beside the archives. The workflow initially marks releases as prerelease. After verifying the published archives and an installation/update smoke test, a maintainer promotes a stable tag such as v0.9.0 to a full release and marks it Latest. Tags containing a prerelease suffix remain prereleases; published tags and archives are never replaced. For an existing release, a maintainer may publish its original, verified attestation bundle as an additional asset without replacing its archive, checksum or tag.

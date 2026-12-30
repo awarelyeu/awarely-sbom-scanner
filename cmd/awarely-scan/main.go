@@ -34,6 +34,7 @@ Usage:
   awarely-scan host --all-packages --output FILE
   awarely-scan import --input FILE --output FILE [--name NAME]
   awarely-scan validate --input FILE  Check the CycloneDX inventory profile offline
+  awarely-scan validate --input FILE --artifact FILE --binding FILE  Verify a Build SBOM offline
   awarely-scan syft --ecosystem java|python|npm|other --path DIR --output FILE [--allow-download]
   awarely-scan automation enable --credentials FILE   Enable Linux systemd host sync
   awarely-scan automation status | run | disable
@@ -249,18 +250,30 @@ func runValidate(parent context.Context, args []string, out, errOut io.Writer) i
 	fs := flag.NewFlagSet("validate", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	input := fs.String("input", "", "selected CycloneDX SBOM")
+	var artifact, binding string
+	for name, dest := range map[string]*string{"artifact": &artifact, "binding": &binding} {
+		fs.Func(name, "selected release file", func(s string) error {
+			if *dest != "" || strings.TrimSpace(s) == "" {
+				return errors.New("select each file once")
+			}
+			*dest = s
+			return nil
+		})
+	}
 	timeout := fs.Int("timeout", 60, "deadline")
 	if err := fs.Parse(args); errors.Is(err, flag.ErrHelp) {
 		fmt.Fprint(out, help)
 		return 0
-	} else if err != nil || fs.NArg() != 0 || *input == "" || *timeout < 1 || *timeout > 300 {
-		fmt.Fprintln(errOut, "Usage: awarely-scan validate --input FILE [--timeout 1-300]")
+	} else if err != nil || fs.NArg() != 0 || *input == "" || *timeout < 1 || *timeout > 300 || (artifact == "") != (binding == "") {
+		fmt.Fprintln(errOut, "Usage: awarely-scan validate --input FILE [--artifact FILE --binding FILE] [--timeout 1-300]")
 		return 2
 	}
 	ctx, cancel := context.WithTimeout(parent, time.Duration(*timeout)*time.Second)
 	defer cancel()
 	data, err := inventory.ReadSBOMFile(ctx, *input)
-	if err == nil {
+	if err == nil && artifact != "" {
+		err = inventory.ValidateRelease(ctx, data, artifact, binding)
+	} else if err == nil {
 		err = inventory.ValidateSBOM(ctx, data)
 	}
 	if ctx.Err() != nil {
@@ -271,7 +284,11 @@ func runValidate(parent context.Context, args []string, out, errOut io.Writer) i
 		fmt.Fprintln(errOut, "Inventory validation failed:", err)
 		return 2
 	}
-	fmt.Fprintln(out, "CycloneDX inventory profile checks passed. Coverage and authenticity were not assessed.")
+	if artifact != "" {
+		fmt.Fprintln(out, "Build SBOM and artifact SHA-256, release, source revision and target match the supplied binding. Coverage and authenticity were not assessed.")
+	} else {
+		fmt.Fprintln(out, "CycloneDX inventory profile checks passed. Coverage and authenticity were not assessed.")
+	}
 	return 0
 }
 

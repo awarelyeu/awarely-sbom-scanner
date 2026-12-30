@@ -4,6 +4,7 @@
 - New exports have a document UUID, revision, generation context and an optional `--author`. Normalization creates a new document. The document author and UUID stay out of API requests.
 - Distinguish source manifests, build inventories and installed packages. Explicit Analysed and Runtime declarations from imported documents remain unverified. Ambiguous inputs report an unknown type.
 - Check results can retain EUVD identifiers that have no CVE alias. Existing API requests and exit codes remain compatible.
+- New archives include `sbom-binding.json`. Use [offline release verification](releases.md#check-the-build-sbom) to detect a changed SBOM or a binary from another build.
 
 # v0.14.0 — Large inventories and concurrent syncs
 

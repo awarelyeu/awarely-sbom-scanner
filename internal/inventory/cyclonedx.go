@@ -21,6 +21,7 @@ type CycloneDXDocument struct {
 	Aggregates   []string
 	MissingType  bool
 	Nested       bool
+	subject      releaseSubject
 }
 type CycloneDXComponent struct {
 	Component
@@ -332,6 +333,7 @@ func DecodeCycloneDX(ctx context.Context, b []byte) (CycloneDXDocument, error) {
 			if err := graph.visit(ctx, []any{root}, false, nil); err != nil {
 				return empty, err
 			}
+			doc.subject = releaseRoot(metadata)
 		}
 	}
 	if err := graph.visit(ctx, rows, false, &doc); err != nil {
@@ -358,6 +360,10 @@ func ValidateSBOM(ctx context.Context, b []byte) error {
 	if err != nil {
 		return err
 	}
+	return doc.validateInventory(ctx)
+}
+
+func (doc CycloneDXDocument) validateInventory(ctx context.Context) error {
 	if doc.MissingType {
 		return errors.New("missing CycloneDX component type")
 	}
