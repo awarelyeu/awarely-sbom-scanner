@@ -16,7 +16,7 @@ func summaryText(report []byte, limit int) string {
 	var r struct {
 		Components []api.Component `json:"components"`
 		Summary    struct {
-			CVEs       int `json:"matchedCves"`
+			Advisories int `json:"matchedCves"`
 			Components int `json:"componentMatches"`
 		} `json:"summary"`
 		Coverage struct {
@@ -51,7 +51,7 @@ func summaryText(report []byte, limit int) string {
 		return "Read the complete JSON report for results.\n"
 	}
 	var out strings.Builder
-	fmt.Fprintf(&out, "Matched CVEs: %d | Component matches: %d | Unevaluated: %d\n", r.Summary.CVEs, r.Summary.Components, len(r.Coverage.Unevaluated))
+	fmt.Fprintf(&out, "Matched advisories: %d | Component matches: %d | Unevaluated: %d\n", r.Summary.Advisories, r.Summary.Components, len(r.Coverage.Unevaluated))
 	fmt.Fprintf(&out, "Inventory coverage: %q | Period: %q to %q\n", r.Coverage.Inventory, r.Coverage.From, r.Coverage.To)
 	rows := 0
 	for _, match := range r.Matches {

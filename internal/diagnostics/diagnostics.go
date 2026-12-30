@@ -127,8 +127,8 @@ func Summary(ctx context.Context, report []byte) {
 	}
 	var v struct {
 		Summary struct {
-			CVEs    int `json:"matchedCves"`
-			Matches int `json:"componentMatches"`
+			Advisories int `json:"matchedCves"`
+			Matches    int `json:"componentMatches"`
 		} `json:"summary"`
 		Coverage struct {
 			Inventory   string            `json:"inventoryCoverage"`
@@ -144,7 +144,7 @@ func Summary(ctx context.Context, report []byte) {
 	}
 	r.Lock()
 	defer r.Unlock()
-	fmt.Fprintf(r.out, "[Awarely] Matched CVEs: %d | Component matches: %d | Unevaluated: %d | Inventory: %s\n", v.Summary.CVEs, v.Summary.Matches, len(v.Coverage.Unevaluated), coverage)
+	fmt.Fprintf(r.out, "[Awarely] Matched advisories: %d | Component matches: %d | Unevaluated: %d | Inventory: %s\n", v.Summary.Advisories, v.Summary.Matches, len(v.Coverage.Unevaluated), coverage)
 	fmt.Fprintln(r.out, "[Awarely] No matches is not an all-clear. Review coverage and the complete report.")
 }
 

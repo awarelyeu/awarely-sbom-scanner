@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -172,6 +173,62 @@ func TestProjectionDoesNotSendProjectMetadata(t *testing.T) {
 	}
 	if s.Components[0].Name != "@aws-sdk/core" {
 		t.Fatal(s)
+	}
+}
+
+func TestCheckAdvisoryIdentifiers(t *testing.T) {
+	snapshot := Snapshot{SchemaVersion: 1, CollectorVersion: "test", Coverage: "complete", Components: []Component{
+		{Ecosystem: "npm", Name: "lodash", Version: "4.17.15", Evidence: "resolved-lockfile"},
+	}}
+	for _, tc := range []struct {
+		name  string
+		ids   []string
+		valid bool
+	}{
+		{"existing identifiers", []string{"CVE-2025-12345", "GHSA-abcd-2345-mnpq"}, true},
+		{"standalone EUVD", []string{"EUVD-2026-7"}, true},
+		{"mixed report", []string{"CVE-2025-12345", "EUVD-2026-000123", "GHSA-abcd-2345-mnpq"}, true},
+		{"duplicate EUVD", []string{"EUVD-2026-7", "EUVD-2026-7"}, false},
+		{"missing sequence", []string{"EUVD-2026-"}, false},
+		{"invalid year", []string{"EUVD-026-7"}, false},
+		{"non-numeric sequence", []string{"CVE-2025-12345", "EUVD-2026-7x"}, false},
+		{"trailing newline", []string{"EUVD-2026-7\n"}, false},
+		{"unknown namespace", []string{"OTHER-2026-1234"}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var matches []map[string]any
+			for _, id := range tc.ids {
+				matches = append(matches, map[string]any{
+					"cveId": id, "components": []map[string]any{{"componentIndex": 0, "precision": "version"}},
+				})
+			}
+			body, err := json.Marshal(map[string]any{
+				"schemaVersion": 1, "status": "complete", "components": snapshot.Components,
+				"coverage": map[string]any{
+					"from": "2025-01-01T00:00:00Z", "to": "2026-01-01T00:00:00Z",
+					"catalogGeneratedAt": "2026-01-01T00:00:00Z", "inventoryCoverage": "complete", "componentsSubmitted": 1,
+				},
+				"matches": matches, "summary": map[string]int{"matchedCves": len(matches), "componentMatches": len(matches)},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				w.Write(body)
+			}))
+			defer server.Close()
+			c := NewClient(testCredentials(server.URL))
+			c.http.Transport = server.Client().Transport
+			got, err := c.Check(context.Background(), snapshot)
+			if tc.valid {
+				if err != nil || !bytes.Equal(got, body) {
+					t.Fatalf("expected unchanged report, got %s, error %v", got, err)
+				}
+			} else if err == nil || got != nil {
+				t.Fatal("invalid report accepted")
+			}
+		})
 	}
 }
 

@@ -168,6 +168,16 @@ func TestResumeValidatesCoverageAndDoesNotScan(t *testing.T) {
 	}
 }
 
+func TestSummaryIncludesStandaloneEUVD(t *testing.T) {
+	raw := bytes.ReplaceAll(testReport, []byte("CVE-TEST"), []byte("EUVD-2026-7"))
+	for _, limit := range []int{0, 1} {
+		text := summaryText(raw, limit)
+		if !strings.Contains(text, "EUVD-2026-7") || !strings.Contains(text, "Matched advisories: 1") {
+			t.Fatal(text)
+		}
+	}
+}
+
 func TestSummaryEscapesUntrustedContentAndIncludesAllInFile(t *testing.T) {
 	raw := bytes.ReplaceAll(testReport, []byte("CVE-TEST"), []byte(`CVE-TEST\u001b[31m\nINJECTED`))
 	text := summaryText(raw, 0)
