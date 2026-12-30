@@ -21,7 +21,7 @@ func App(ctx context.Context, path string) (Result, error) {
 // AppFor limits a guided selection to one ecosystem. An empty ecosystem keeps
 // the established app command's combined manifest behavior.
 func AppFor(ctx context.Context, path, ecosystem string) (Result, error) {
-	r := Result{Scope: "selected-directory-manifests; no recursion; no installed-package claim"}
+	r := Result{Lifecycle: Lifecycle{Phase: "pre-build"}, Scope: "selected-directory-manifests; no recursion; no installed-package claim"}
 	if ecosystem != "" && ecosystem != "npm" && ecosystem != "python" {
 		return r, errors.New("unsupported native application ecosystem")
 	}

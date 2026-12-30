@@ -1,4 +1,6 @@
 """Build deterministic release archives from an explicit version and revision."""
+import argparse
+from datetime import datetime, timezone
 import gzip
 import hashlib
 import io
@@ -7,16 +9,25 @@ import os
 from pathlib import Path
 import re
 import subprocess
-import sys
 import tarfile
+import unicodedata
+import uuid
 
-version = sys.argv[1]
+parser = argparse.ArgumentParser()
+parser.add_argument("version")
+parser.add_argument("--author", help="explicit name for the binary SBOM")
+args = parser.parse_args()
+version = args.version
+if args.author is not None and (not args.author.strip() or len(args.author.encode()) > 120 or
+                                any(unicodedata.category(c) in ("Cc", "Cf") for c in args.author)):
+    raise SystemExit("Invalid SBOM author")
 if not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+(?:-[a-z0-9.]+)?", version):
     raise SystemExit("Invalid release version")
 source = Path(__file__).resolve().parents[1]
 os.chdir(source)
 revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
 epoch = int(subprocess.check_output(["git", "show", "-s", "--format=%ct", "HEAD"], text=True))
+timestamp = datetime.fromtimestamp(epoch, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 go_version = subprocess.check_output(["go", "env", "GOVERSION"], text=True).strip()
 if go_version != "go1.27.5":
     raise SystemExit("Release toolchain must be go1.27.5")
@@ -37,15 +48,25 @@ for arch in ["amd64", "arm64"]:
     content = binary.read_bytes()
     digest = hashlib.sha256(content).hexdigest()
     sbom = {"bomFormat": "CycloneDX", "specVersion": "1.6", "version": 1,
-            "metadata": {"component": {"type": "application", "name": "awarely-scan", "version": version,
+            "metadata": {"timestamp": timestamp, "lifecycles": [{"phase": "post-build"}],
+                         "tools": {"components": [{"type": "application", "name": "awarely-scan release packager", "version": revision}]},
+                         "component": {"type": "application", "name": "awarely-scan", "version": version,
                                       "hashes": [{"alg": "SHA-256", "content": digest}]},
                          "properties": [{"name": "awarely:source-revision", "value": revision},
+                                        {"name": "awarely:timestamp-basis", "value": "source-commit-time"},
                                         {"name": "awarely:target", "value": "linux/" + arch},
                                         {"name": "awarely:third-party-go-modules", "value": "none"}]},
             "components": [{"type": "framework", "name": "Go runtime and standard library", "version": go_version.removeprefix("go"),
                             "purl": "pkg:golang/stdlib@" + go_version.removeprefix("go"),
                             "properties": [{"name": "awarely:coverage", "value": "aggregate toolchain component; bundled notices included"}]}],
             "compositions": [{"aggregate": "incomplete"}]}
+    if args.author:
+        sbom["metadata"]["authors"] = [{"name": args.author.strip()}]
+    else:
+        sbom["metadata"]["properties"].append({"name": "awarely:author-status", "value": "not-declared"})
+    # Identical release inputs must produce byte-identical archives.
+    identity = "urn:awarely:binary-sbom:" + json.dumps(sbom, sort_keys=True, separators=(",", ":"))
+    sbom["serialNumber"] = uuid.uuid5(uuid.NAMESPACE_URL, identity).urn
     members = {"awarely-scan": content, "binary-sbom.cdx.json": (json.dumps(sbom, indent=2) + "\n").encode(),
                "SHA256SUMS": (digest + "  awarely-scan\n").encode(), **notices}
     for name in ["LICENSE", "NOTICE", "README.md", "SECURITY.md", "CONTRIBUTING.md", "THIRD_PARTY_NOTICES.md", "docs/coverage.md", "docs/api.md", "docs/releases.md", "docs/roadmap.md", "docs/diagnostics.md", "internal/diagnostics/catalog.json"]:

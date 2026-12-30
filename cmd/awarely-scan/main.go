@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/signal"
 	"runtime"
+	"strings"
 	"time"
 
 	"github.com/awarelyeu/awarely-sbom-scanner/internal/api"
@@ -48,6 +49,7 @@ host: auto-detected Debian/Ubuntu (DEB), Rocky/AlmaLinux/Amazon Linux (RPM); foc
 
 Options:
   --output FILE     New CycloneDX 1.6 JSON file (required; never overwrites)
+  --author NAME     Optional SBOM author for app, host, import, syft and guided
   --name NAME       Explicit application label (default: application/linux-host)
   --timeout N       Deadline in seconds, 1–300 (default: 60)
   --root DIR        Host root filesystem (default: /; also accepts offline roots)
@@ -105,11 +107,12 @@ func run(parent context.Context, args []string, out, errOut io.Writer) int {
 	}
 	if args[0] == "guided" {
 		fs := flag.NewFlagSet("guided", flag.ContinueOnError)
+		author := authorFlag(fs)
 		fs.SetOutput(io.Discard)
 		var logging diagnostics.Options
 		logging.Flags(fs)
 		if fs.Parse(args[1:]) != nil || fs.NArg() != 0 || !logging.Valid() || logging.Format != "text" {
-			fmt.Fprintln(errOut, "Use guided [--verbose]. Use host/app/import/check/sync for automation.")
+			fmt.Fprintln(errOut, "Use guided [--verbose] [--author NAME]. Use host/app/import/check/sync for automation.")
 			return 2
 		}
 		_, noColor := os.LookupEnv("NO_COLOR")
@@ -122,7 +125,7 @@ func run(parent context.Context, args []string, out, errOut io.Writer) int {
 		if logging.Format == "events" {
 			errOut = io.Discard
 		}
-		return guided.RunWithColor(parent, os.Stdin, out, errOut, version, color)
+		return guided.RunWithAuthor(parent, os.Stdin, out, errOut, version, color, *author)
 	}
 	if args[0] == "version" {
 		if len(args) > 2 || (len(args) == 2 && args[1] != "--tools") {
@@ -155,6 +158,7 @@ func run(parent context.Context, args []string, out, errOut io.Writer) int {
 	logging.Flags(fs)
 	output := fs.String("output", "", "output")
 	name := fs.String("name", "", "name")
+	author := authorFlag(fs)
 	timeout := fs.Int("timeout", 60, "deadline")
 	var path, selection, ecosystem string
 	var all bool
@@ -237,6 +241,7 @@ func run(parent context.Context, args []string, out, errOut io.Writer) int {
 		fmt.Fprintln(errOut, "Scan failed:", err)
 		return 2
 	}
+	r.Author = *author
 	return publishInventory(ctx, r, *name, *output, errOut)
 }
 
@@ -268,6 +273,18 @@ func runValidate(parent context.Context, args []string, out, errOut io.Writer) i
 	}
 	fmt.Fprintln(out, "CycloneDX inventory profile checks passed. Coverage and authenticity were not assessed.")
 	return 0
+}
+
+func authorFlag(fs *flag.FlagSet) *string {
+	var author string
+	fs.Func("author", "optional SBOM author", func(value string) error {
+		if author != "" || !inventory.ValidText(value, 120) || strings.TrimSpace(value) == "" {
+			return errors.New("expected one author name of 1–120 bytes without control characters")
+		}
+		author = strings.TrimSpace(value)
+		return nil
+	})
+	return &author
 }
 
 func publishInventory(ctx context.Context, r inventory.Result, name, output string, errOut io.Writer) int {

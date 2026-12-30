@@ -25,6 +25,7 @@ type session struct {
 	reader      *bufio.Scanner
 	out, errOut io.Writer
 	version     string
+	author      string
 	color       bool
 	remote      func(context.Context, api.Credentials, api.Snapshot, string) ([]byte, error)
 }
@@ -35,7 +36,11 @@ func Run(ctx context.Context, input io.Reader, out, errOut io.Writer, version st
 
 // The caller enables color only for a real terminal. Redirected output stays plain.
 func RunWithColor(ctx context.Context, input io.Reader, out, errOut io.Writer, version string, color bool) int {
-	s := &session{ctx: ctx, reader: bufio.NewScanner(input), out: out, errOut: errOut, version: version, color: color}
+	return RunWithAuthor(ctx, input, out, errOut, version, color, "")
+}
+
+func RunWithAuthor(ctx context.Context, input io.Reader, out, errOut io.Writer, version string, color bool, author string) int {
+	s := &session{author: author, ctx: ctx, reader: bufio.NewScanner(input), out: out, errOut: errOut, version: version, color: color}
 	s.reader.Buffer(make([]byte, 4096), 4096)
 	s.remote = func(ctx context.Context, credentials api.Credentials, snapshot api.Snapshot, action string) ([]byte, error) {
 		client := api.NewClient(credentials)
@@ -234,6 +239,7 @@ func (s *session) run() int {
 		if err != nil {
 			return s.fail(err)
 		}
+		result.Author = s.author
 		blob, e := inventory.Marshal(result, name, s.version, time.Now())
 		if e != nil {
 			os.Remove(dir)

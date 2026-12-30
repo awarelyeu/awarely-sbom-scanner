@@ -29,7 +29,7 @@ func ReadSBOMFile(ctx context.Context, path string) ([]byte, error) {
 // package identity fields survive; URLs, file paths and arbitrary properties
 // from the producer are neither followed nor forwarded to the service.
 func Import(ctx context.Context, path string) (Result, error) {
-	r := Result{Scope: "imported-sbom", Inputs: []string{"CycloneDX JSON"}}
+	r := Result{Lifecycle: Lifecycle{Name: "CycloneDX normalization"}, Scope: "imported-sbom", Inputs: []string{"CycloneDX JSON"}}
 	data, err := ReadSBOMFile(ctx, path)
 	if err != nil {
 		return r, err

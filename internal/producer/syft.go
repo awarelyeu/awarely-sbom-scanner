@@ -312,6 +312,8 @@ func Scan(parent context.Context, cache, target, kind string) (inventory.Result,
 	if err != nil {
 		return r, err
 	}
+	r.Lifecycle = inventory.Lifecycle{Name: "Syft directory scan"}
+	r.SyftVersion = Version
 	r.Scope = "selected-directory; Syft " + Version + "; " + kind + "; no deployment completeness claim"
 	// The producer may return package identities from nested artifacts. Filtering
 	// here would hide coverage; keep every validated identity and its warnings.

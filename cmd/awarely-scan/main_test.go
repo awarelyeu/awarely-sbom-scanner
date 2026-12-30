@@ -159,3 +159,73 @@ func TestDetailedLoggingKeepsStdoutAndInventoryContract(t *testing.T) {
 		}
 	}
 }
+
+func TestDocumentMetadata(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "package-lock.json"), []byte(`{"lockfileVersion":3,"packages":{"node_modules/demo":{"version":"1.0.0"}}}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	output := filepath.Join(dir, "local.cdx.json")
+	args := []string{"app", "--path", dir, "--output", output}
+	for _, bad := range []string{"", " ", "First\nLast", strings.Repeat("x", 121)} {
+		var log bytes.Buffer
+		if run(context.Background(), append(args, "--author", bad), &log, &log) != 2 {
+			t.Fatal("accepted invalid author")
+		}
+		if _, err := os.Stat(output); !os.IsNotExist(err) {
+			t.Fatal("unexpected output")
+		}
+	}
+	var log bytes.Buffer
+	if code := run(context.Background(), append(args, "--author", "Team A"), &log, &log); code != 0 {
+		t.Fatal(code, log.String())
+	}
+	if strings.Contains(log.String(), "Team A") {
+		t.Fatal("logged author")
+	}
+	type entry struct{ Name, Version, Phase, Value string }
+	type document struct {
+		SerialNumber string
+		Version      int
+		Metadata     struct {
+			Authors, Lifecycles, Properties []entry
+			Tools                           struct{ Components []entry }
+		}
+	}
+	read := func(p string) document {
+		b, err := os.ReadFile(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var d document
+		if err := json.Unmarshal(b, &d); err != nil {
+			t.Fatal(err)
+		}
+		if d.Version != 1 || !strings.HasPrefix(d.SerialNumber, "urn:uuid:") || len(d.Metadata.Lifecycles) != 1 || len(d.Metadata.Tools.Components) != 1 {
+			t.Fatal(d)
+		}
+		if gen := d.Metadata.Tools.Components[0]; gen.Name != "awarely-scan" || gen.Version != version {
+			t.Fatal(gen)
+		}
+		return d
+	}
+	first := read(output)
+	if len(first.Metadata.Authors) != 1 || first.Metadata.Authors[0].Name != "Team A" || first.Metadata.Lifecycles[0].Phase != "pre-build" {
+		t.Fatal(first)
+	}
+	secondPath := filepath.Join(dir, "normalized.cdx.json")
+	// The first document explicitly declares incomplete composition.
+	if code := run(context.Background(), []string{"import", "--input", output, "--output", secondPath}, &log, &log); code != 3 {
+		t.Fatal(code, log.String())
+	}
+	second := read(secondPath)
+	if second.SerialNumber == first.SerialNumber || len(second.Metadata.Authors) != 0 || second.Metadata.Lifecycles[0].Name != "CycloneDX normalization" {
+		t.Fatal(second)
+	}
+	for _, p := range second.Metadata.Properties {
+		if p.Name == "awarely:author-status" && p.Value == "not-declared" {
+			return
+		}
+	}
+	t.Fatal("missing explicit author status")
+}

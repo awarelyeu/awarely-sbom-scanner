@@ -10,6 +10,14 @@ The inventory profile accepts CycloneDX JSON 1.4–1.7 with a components array. 
 
 For compatibility, `import` still accepts a missing component type with a notice. The explicit `validate` command rejects that omission. Use `import` to normalize external inventories before `check` or `sync`. The latter two commands accept the flat 1.6 inventory format with package evidence. Nested package inventories must be normalized first. A failed validation prevents publication of the local inventory or submission of a snapshot.
 
+## Document metadata
+
+Each local export is a new CycloneDX 1.6 document with a UUID, revision 1, UTC timestamp, collector version and generation context. Even re-importing the same file creates a new document. The original author and identifier do not describe the normalized output. A development build reports `dev`. Managed scans also record the pinned Syft version.
+
+Use `--author "Release team"` with `app`, `host`, `import`, `guided` or `syft` to declare a name (1–120 bytes). It is visible to anyone receiving the file. Otherwise the file records `awarely:author-status=not-declared`. The scanner never derives a name from Git or the operating system. The check and sync requests omit the document UUID and author.
+
+For reproducible binary packages, `scripts/package_release.py` accepts the same optional author. It uses a stable UUID derived from the document and labels the UTC source commit time with `awarely:timestamp-basis=source-commit-time`. That timestamp does not measure when packaging ran.
+
 ## Check
 
 `awarely-scan check --input app.cdx.json --credentials credentials.json --output check.json`
