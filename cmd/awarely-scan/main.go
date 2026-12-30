@@ -34,7 +34,7 @@ Usage:
   awarely-scan host --all-packages --output FILE
   awarely-scan import --input FILE --output FILE [--name NAME]
   awarely-scan validate --input FILE  Check the CycloneDX inventory profile offline
-  awarely-scan validate --input FILE --artifact FILE --binding FILE  Verify a Build SBOM offline
+  awarely-scan validate --input FILE --artifact FILE --binding FILE [--signature FILE --public-key FILE]
   awarely-scan syft --ecosystem java|python|npm|other --path DIR --output FILE [--allow-download]
   awarely-scan automation enable --credentials FILE   Enable Linux systemd host sync
   awarely-scan automation status | run | disable
@@ -250,8 +250,8 @@ func runValidate(parent context.Context, args []string, out, errOut io.Writer) i
 	fs := flag.NewFlagSet("validate", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	input := fs.String("input", "", "selected CycloneDX SBOM")
-	var artifact, binding string
-	for name, dest := range map[string]*string{"artifact": &artifact, "binding": &binding} {
+	var artifact, binding, signature, publicKey string
+	for name, dest := range map[string]*string{"artifact": &artifact, "binding": &binding, "signature": &signature, "public-key": &publicKey} {
 		fs.Func(name, "selected release file", func(s string) error {
 			if *dest != "" || strings.TrimSpace(s) == "" {
 				return errors.New("select each file once")
@@ -264,15 +264,20 @@ func runValidate(parent context.Context, args []string, out, errOut io.Writer) i
 	if err := fs.Parse(args); errors.Is(err, flag.ErrHelp) {
 		fmt.Fprint(out, help)
 		return 0
-	} else if err != nil || fs.NArg() != 0 || *input == "" || *timeout < 1 || *timeout > 300 || (artifact == "") != (binding == "") {
-		fmt.Fprintln(errOut, "Usage: awarely-scan validate --input FILE [--artifact FILE --binding FILE] [--timeout 1-300]")
+	} else if err != nil || fs.NArg() != 0 || *input == "" || *timeout < 1 || *timeout > 300 || (artifact == "") != (binding == "") ||
+		(signature == "") != (publicKey == "") || (signature != "" && binding == "") {
+		fmt.Fprintln(errOut, "Usage: awarely-scan validate --input FILE [--artifact FILE --binding FILE [--signature FILE --public-key FILE]] [--timeout 1-300]")
 		return 2
 	}
 	ctx, cancel := context.WithTimeout(parent, time.Duration(*timeout)*time.Second)
 	defer cancel()
 	data, err := inventory.ReadSBOMFile(ctx, *input)
 	if err == nil && artifact != "" {
-		err = inventory.ValidateRelease(ctx, data, artifact, binding)
+		var verify func([]byte) error
+		if signature != "" {
+			verify = releaseVerifier(ctx, publicKey, signature)
+		}
+		err = inventory.ValidateRelease(ctx, data, artifact, binding, verify)
 	} else if err == nil {
 		err = inventory.ValidateSBOM(ctx, data)
 	}
@@ -284,7 +289,9 @@ func runValidate(parent context.Context, args []string, out, errOut io.Writer) i
 		fmt.Fprintln(errOut, "Inventory validation failed:", err)
 		return 2
 	}
-	if artifact != "" {
+	if signature != "" {
+		fmt.Fprintln(out, "Build SBOM and artifact SHA-256 verified. Binding signature matches the supplied P-256 public key. Coverage was not assessed.")
+	} else if artifact != "" {
 		fmt.Fprintln(out, "Build SBOM and artifact SHA-256, release, source revision and target match the supplied binding. Coverage and authenticity were not assessed.")
 	} else {
 		fmt.Fprintln(out, "CycloneDX inventory profile checks passed. Coverage and authenticity were not assessed.")

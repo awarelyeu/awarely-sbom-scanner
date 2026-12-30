@@ -58,9 +58,9 @@ func bindingField(props []Property, name string) string {
 	return value
 }
 
-// ValidateRelease checks byte identity and the release context. It does not
-// authenticate the binding. All filesystem paths come from the operator.
-func ValidateRelease(ctx context.Context, data []byte, artifact, binding string) error {
+// ValidateRelease checks byte identity and the release context. An optional
+// verifier authenticates the same binding bytes before they are interpreted.
+func ValidateRelease(ctx context.Context, data []byte, artifact, binding string, authenticate func([]byte) error) error {
 	doc, err := DecodeCycloneDX(ctx, data)
 	if err != nil {
 		return err
@@ -90,6 +90,11 @@ func ValidateRelease(ctx context.Context, data []byte, artifact, binding string)
 	raw, err := safeio.ReadRegular(ctx, dir, filepath.Base(binding), limit)
 	if err != nil || validateJSON(ctx, raw, limit, 32, 1024) != nil {
 		return invalid
+	}
+	if authenticate != nil {
+		if err := authenticate(raw); err != nil {
+			return err
+		}
 	}
 	var b object
 	sum := sha256.Sum256(data)
