@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import subprocess
 import tarfile
+import tempfile
 import unicodedata
 import uuid
 
@@ -56,7 +57,7 @@ for arch in ["amd64", "arm64"]:
                                         {"name": "awarely:timestamp-basis", "value": "source-commit-time"},
                                         {"name": "awarely:target", "value": "linux/" + arch},
                                         {"name": "awarely:third-party-go-modules", "value": "none"}]},
-            "components": [{"type": "framework", "name": "Go runtime and standard library", "version": go_version.removeprefix("go"),
+            "components": [{"type": "framework", "name": "stdlib", "description": "Go runtime and standard library", "version": go_version.removeprefix("go"),
                             "purl": "pkg:golang/stdlib@" + go_version.removeprefix("go"),
                             "properties": [{"name": "awarely:coverage", "value": "aggregate toolchain component; bundled notices included"}]}],
             "compositions": [{"aggregate": "incomplete"}]}
@@ -67,7 +68,15 @@ for arch in ["amd64", "arm64"]:
     # Identical release inputs must produce byte-identical archives.
     identity = "urn:awarely:binary-sbom:" + json.dumps(sbom, sort_keys=True, separators=(",", ":"))
     sbom["serialNumber"] = uuid.uuid5(uuid.NAMESPACE_URL, identity).urn
-    members = {"awarely-scan": content, "binary-sbom.cdx.json": (json.dumps(sbom, indent=2) + "\n").encode(),
+    document = (json.dumps(sbom, indent=2) + "\n").encode()
+    # Validate exactly the archived bytes using a native build, including when cross-compiling.
+    with tempfile.TemporaryDirectory() as folder:
+        candidate = Path(folder) / "binary-sbom.cdx.json"
+        candidate.write_bytes(document)
+        subprocess.run(["go", "run", "-trimpath", "./cmd/awarely-scan", "validate", "--input", str(candidate)],
+                       env={**os.environ, "GOARCH": "", "GOOS": "", "CGO_ENABLED": "0", "GOTOOLCHAIN": "local", "GOPROXY": "off"},
+                       check=True)
+    members = {"awarely-scan": content, "binary-sbom.cdx.json": document,
                "SHA256SUMS": (digest + "  awarely-scan\n").encode(), **notices}
     for name in ["LICENSE", "NOTICE", "README.md", "SECURITY.md", "CONTRIBUTING.md", "THIRD_PARTY_NOTICES.md", "docs/coverage.md", "docs/api.md", "docs/releases.md", "docs/roadmap.md", "docs/diagnostics.md", "internal/diagnostics/catalog.json"]:
         members[name] = (source / name).read_bytes()
