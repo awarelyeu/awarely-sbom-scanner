@@ -47,6 +47,7 @@ type Lifecycle struct {
 }
 
 type Result struct {
+	importedType  string
 	Author        string
 	Lifecycle     Lifecycle
 	SyftVersion   string
@@ -196,6 +197,8 @@ func Marshal(r Result, app, version string, now time.Time) ([]byte, error) {
 		state = "partial"
 	}
 	props := []Property{{"awarely:mode", "local"}, {"awarely:coverage", state}, {"awarely:scope", r.Scope}, {"awarely:inputs", strings.Join(r.Inputs, ",")}, {"awarely:network", "disabled"}}
+	kind, origin := r.SBOMType()
+	props = append(props, Property{"awarely:sbom-type", kind}, Property{"awarely:sbom-type-origin", origin})
 	if r.RunningKernel != "" {
 		props = append(props, Property{"awarely:running-kernel", r.RunningKernel})
 	}

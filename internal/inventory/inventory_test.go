@@ -175,6 +175,9 @@ func TestHostFocusedClosureKeepsDistroRevision(t *testing.T) {
 	if !strings.Contains(string(b), "Installed package inventory") {
 		t.Fatal("host collection must identify its installed package scope")
 	}
+	if kind, origin := r.SBOMType(); kind != "deployed" || origin != "collection" {
+		t.Fatal("expected installed DEB packages")
+	}
 	if !strings.Contains(string(b), "distro=ubuntu-24.04") || !strings.Contains(string(b), "1.24.0-2ubuntu7.5") || strings.Contains(string(b), "desktop-tool") {
 		t.Fatal(string(b))
 	}

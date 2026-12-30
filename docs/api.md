@@ -18,6 +18,21 @@ Use `--author "Release team"` with `app`, `host`, `import`, `guided` or `syft` t
 
 For reproducible binary packages, `scripts/package_release.py` accepts the same optional author. It uses a stable UUID derived from the document and labels the UTC source commit time with `awarely:timestamp-basis=source-commit-time`. That timestamp does not measure when packaging ran.
 
+## SBOM types
+
+The CycloneDX metadata properties `awarely:sbom-type` and `awarely:sbom-type-origin` describe the document locally. Origin `collection` means Awarely generated the inventory. Origin `import` means an unverified declaration survived normalization. These fields do not change check or sync requests, coverage, or exit codes.
+
+| Type | Meaning and current support |
+|---|---|
+| `source` | Native app collection from manifests or lockfiles, including a production dependency selection. |
+| `build` | The release packager generates an incomplete SBOM during the binary build. |
+| `analysed` | An explicit declaration of post-build artifact analysis in an imported SBOM. |
+| `deployed` | The selected host or offline root's installed DEB or RPM packages. Release contents and actual use remain unverified. |
+| `runtime` | An imported declaration of observed execution. This CLI does not instrument processes. |
+| `unknown` | Insufficient or conflicting information, including mixed directory scans via Syft. |
+
+Use the lowercase type property on imported CycloneDX documents or a single named lifecycle matching a type. The phases `pre-build` and `build` map to Source and Build respectively. The installed package inventory lifecycle maps to Deployed. A `post-build` phase alone cannot establish artifact analysis, and `operations` alone cannot distinguish deployment from runtime observation. Multiple phases or duplicate declarations remain unknown. No type verifies authenticity or binds a file to a release.
+
 ## Check
 
 `awarely-scan check --input app.cdx.json --credentials credentials.json --output check.json`

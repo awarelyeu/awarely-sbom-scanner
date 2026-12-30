@@ -25,7 +25,7 @@ type debPackage struct{ Name, Version, Arch, Depends, Provides, SourceName, Sour
 var sourceField = regexp.MustCompile(`^([a-z0-9][a-z0-9+.-]*)(?: \(([A-Za-z0-9][A-Za-z0-9.!+:~_-]*)\))?$`)
 
 func collectHost(ctx context.Context, path, selection string, all bool) (Result, error) {
-	r := Result{Lifecycle: Lifecycle{Name: "Installed package inventory"}, Scope: "selected installed DEB packages and Depends/Pre-Depends closure"}
+	r := Result{Lifecycle: Lifecycle{Name: installedInventory}, Scope: "selected installed DEB packages and Depends/Pre-Depends closure"}
 	root, err := os.OpenRoot(path)
 	if err != nil {
 		return r, errors.New("cannot open selected Linux root")

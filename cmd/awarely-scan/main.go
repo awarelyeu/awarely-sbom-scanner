@@ -306,6 +306,7 @@ func publishInventory(ctx context.Context, r inventory.Result, name, output stri
 		return 4
 	}
 	fmt.Fprintf(errOut, "Saved inventory: %q\n", output)
+	fmt.Fprintln(errOut, "SBOM type:", r.TypeLabel())
 	fmt.Fprintf(errOut, "Wrote %d unique components from %d selected inputs. No data was sent.\n", len(r.Components), len(r.Inputs))
 	for _, notice := range r.Notices {
 		fmt.Fprintln(errOut, "Notice:", notice)

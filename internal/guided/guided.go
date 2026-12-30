@@ -193,6 +193,7 @@ func (s *session) run() int {
 		}
 		s.heading("Step 2 of 3 - Save your local inventory")
 		fmt.Fprintf(s.out, "Found %d unique components. No inventory was sent.\n", len(result.Components))
+		fmt.Fprintln(s.out, "SBOM type:", result.TypeLabel())
 		for _, n := range result.Notices {
 			fmt.Fprintln(s.out, "Notice:", n)
 		}

@@ -49,11 +49,13 @@ for arch in ["amd64", "arm64"]:
     content = binary.read_bytes()
     digest = hashlib.sha256(content).hexdigest()
     sbom = {"bomFormat": "CycloneDX", "specVersion": "1.6", "version": 1,
-            "metadata": {"timestamp": timestamp, "lifecycles": [{"phase": "post-build"}],
+            "metadata": {"timestamp": timestamp, "lifecycles": [{"phase": "build"}],
                          "tools": {"components": [{"type": "application", "name": "awarely-scan release packager", "version": revision}]},
                          "component": {"type": "application", "name": "awarely-scan", "version": version,
                                       "hashes": [{"alg": "SHA-256", "content": digest}]},
                          "properties": [{"name": "awarely:source-revision", "value": revision},
+                                        {"name": "awarely:sbom-type", "value": "build"},
+                                        {"name": "awarely:sbom-type-origin", "value": "collection"},
                                         {"name": "awarely:timestamp-basis", "value": "source-commit-time"},
                                         {"name": "awarely:target", "value": "linux/" + arch},
                                         {"name": "awarely:third-party-go-modules", "value": "none"}]},

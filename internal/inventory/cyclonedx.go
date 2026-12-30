@@ -14,12 +14,13 @@ import (
 // CycloneDXDocument is the inventory projection. Only fields consumed by the
 // scanner survive validation. No external schema, link or package is fetched.
 type CycloneDXDocument struct {
-	Spec        string
-	Properties  []Property
-	Components  []CycloneDXComponent
-	Aggregates  []string
-	MissingType bool
-	Nested      bool
+	Spec         string
+	DeclaredType string
+	Properties   []Property
+	Components   []CycloneDXComponent
+	Aggregates   []string
+	MissingType  bool
+	Nested       bool
 }
 type CycloneDXComponent struct {
 	Component
@@ -326,6 +327,7 @@ func DecodeCycloneDX(ctx context.Context, b []byte) (CycloneDXDocument, error) {
 			return empty, err
 		}
 		doc.Properties = props
+		doc.DeclaredType = declaredType(metadata, props)
 		if root, ok := metadata["component"]; ok {
 			if err := graph.visit(ctx, []any{root}, false, nil); err != nil {
 				return empty, err
