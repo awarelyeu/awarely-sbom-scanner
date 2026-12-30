@@ -2,6 +2,14 @@
 
 Local `app` and `host` collection need no account and never contact the API. Awarely Monitor Pro enables separately scoped machine credentials in Settings → Assets. Organization managers must satisfy the sensitive-action MFA gate to create, view or revoke them. Save the generated configuration once; the secret cannot be retrieved later. Rotation can reuse an existing source. A new source is a new independently maintained inventory snapshot, not merely a new token.
 
+## Local CycloneDX validation
+
+In builds that include the `validate` command, run `awarely-scan validate --input inventory.cdx.json` before importing a file. This command works offline, reads one regular file and creates no output file. Exit status 0 means the inventory profile passed, 2 means invalid input or arguments, and 5 means interruption or timeout.
+
+The inventory profile accepts CycloneDX JSON 1.4–1.7 with a components array. It checks document identifiers and versions, timestamps, component types and names, supported package identities, property types, hash algorithms and digest lengths. It rejects duplicate JSON members, duplicate component or service references and unresolved local dependency references. It does not evaluate every optional extension in the official schemas, recompute artifact hashes, establish provenance or guarantee coverage.
+
+For compatibility, `import` still accepts a missing component type with a notice. The explicit `validate` command rejects that omission. Use `import` to normalize external inventories before `check` or `sync`. The latter two commands accept the flat 1.6 inventory format with package evidence. Nested package inventories must be normalized first. A failed validation prevents publication of the local inventory or submission of a snapshot.
+
 ## Check
 
 `awarely-scan check --input app.cdx.json --credentials credentials.json --output check.json`

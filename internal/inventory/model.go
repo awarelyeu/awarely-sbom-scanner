@@ -142,8 +142,11 @@ func NewComponent(ecosystem, name, version, evidence string, qualifiers url.Valu
 }
 
 func Marshal(r Result, app, version string, now time.Time) ([]byte, error) {
-	if !ValidText(app, 120) {
+	if !ValidText(app, 120) || !nonblank(app) {
 		return nil, errors.New("application name must be 1–120 bytes without control characters")
+	}
+	if err := validateExport(r.Components); err != nil {
+		return nil, err
 	}
 	r.Components = append([]Component(nil), r.Components...)
 	for i := range r.Components {
@@ -196,7 +199,7 @@ func Marshal(r Result, app, version string, now time.Time) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if len(b) > MaxOutputBytes {
+	if len(b)+1 > MaxOutputBytes {
 		return nil, errors.New("output exceeds the supported size limit")
 	}
 	return append(b, '\n'), nil

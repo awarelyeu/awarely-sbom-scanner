@@ -32,6 +32,7 @@ Usage:
   awarely-scan host --output FILE [--select 'nginx*,openssl'] [--name NAME]
   awarely-scan host --all-packages --output FILE
   awarely-scan import --input FILE --output FILE [--name NAME]
+  awarely-scan validate --input FILE  Check the CycloneDX inventory profile offline
   awarely-scan syft --ecosystem java|python|npm|other --path DIR --output FILE [--allow-download]
   awarely-scan automation enable --credentials FILE   Enable Linux systemd host sync
   awarely-scan automation status | run | disable
@@ -134,6 +135,9 @@ func run(parent context.Context, args []string, out, errOut io.Writer) int {
 		}
 		return 0
 	}
+	if args[0] == "validate" {
+		return runValidate(parent, args[1:], out, errOut)
+	}
 	if args[0] == "check" || args[0] == "sync" {
 		return runRemote(parent, args, out, errOut)
 	}
@@ -234,6 +238,36 @@ func run(parent context.Context, args []string, out, errOut io.Writer) int {
 		return 2
 	}
 	return publishInventory(ctx, r, *name, *output, errOut)
+}
+
+func runValidate(parent context.Context, args []string, out, errOut io.Writer) int {
+	fs := flag.NewFlagSet("validate", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	input := fs.String("input", "", "selected CycloneDX SBOM")
+	timeout := fs.Int("timeout", 60, "deadline")
+	if err := fs.Parse(args); errors.Is(err, flag.ErrHelp) {
+		fmt.Fprint(out, help)
+		return 0
+	} else if err != nil || fs.NArg() != 0 || *input == "" || *timeout < 1 || *timeout > 300 {
+		fmt.Fprintln(errOut, "Usage: awarely-scan validate --input FILE [--timeout 1-300]")
+		return 2
+	}
+	ctx, cancel := context.WithTimeout(parent, time.Duration(*timeout)*time.Second)
+	defer cancel()
+	data, err := inventory.ReadSBOMFile(ctx, *input)
+	if err == nil {
+		err = inventory.ValidateSBOM(ctx, data)
+	}
+	if ctx.Err() != nil {
+		fmt.Fprintln(errOut, "Validation interrupted or deadline exceeded.")
+		return 5
+	}
+	if err != nil {
+		fmt.Fprintln(errOut, "Inventory validation failed:", err)
+		return 2
+	}
+	fmt.Fprintln(out, "CycloneDX inventory profile checks passed. Coverage and authenticity were not assessed.")
+	return 0
 }
 
 func publishInventory(ctx context.Context, r inventory.Result, name, output string, errOut io.Writer) int {

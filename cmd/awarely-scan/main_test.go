@@ -10,6 +10,36 @@ import (
 	"testing"
 )
 
+func TestOfflineCycloneDXValidation(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "demo.cdx.json")
+	const valid = `{"bomFormat":"CycloneDX","specVersion":"1.6","components":[{"type":"library","name":"demo","version":"1.2.3","purl":"pkg:npm/demo@1.2.3"}]}`
+	for _, tc := range []struct {
+		input string
+		want  int
+	}{
+		{valid, 0},
+		{strings.Replace(valid, `"type":"library",`, "", 1), 2},
+		{strings.Replace(valid, "demo@", "different@", 1), 2},
+		{strings.Replace(valid, `"components"`, `"dependencies":[{"ref":"absent"}],"components"`, 1), 2},
+	} {
+		if err := os.WriteFile(path, []byte(tc.input), 0600); err != nil {
+			t.Fatal(err)
+		}
+		var stdout, stderr bytes.Buffer
+		if code := run(context.Background(), []string{"validate", "--input", path}, &stdout, &stderr); code != tc.want {
+			t.Fatal(code, stdout.String(), stderr.String())
+		}
+		after, err := os.ReadFile(path)
+		if err != nil || string(after) != tc.input {
+			t.Fatal("input modified")
+		}
+	}
+	if entries, err := os.ReadDir(dir); err != nil || len(entries) != 1 {
+		t.Fatal("validation created output")
+	}
+}
+
 func TestNativeEcosystemSelectionInMixedProject(t *testing.T) {
 	dir := t.TempDir()
 	for name, content := range map[string]string{

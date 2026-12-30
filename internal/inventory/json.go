@@ -16,12 +16,6 @@ func ValidateJSON(ctx context.Context, b []byte) error {
 	return validateJSON(ctx, b, MaxManifestBytes, 150000, 16384)
 }
 
-// Use the larger budget only for selected SBOMs. Keep generic project input
-// and HTTP response limits unchanged.
-func ValidateSBOM(ctx context.Context, b []byte) error {
-	return validateJSON(ctx, b, MaxOutputBytes, 2500000, 16384)
-}
-
 // ValidateCheck allows catalog descriptions up to 64,000 UTF-16 code units
 // while keeping credential, manifest and collector text limits independent.
 func ValidateCheck(ctx context.Context, b []byte) error {

@@ -3,15 +3,10 @@
 package api
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"github.com/awarelyeu/awarely-sbom-scanner/internal/inventory"
-	"github.com/awarelyeu/awarely-sbom-scanner/internal/safeio"
 	"net/url"
-	"os"
-	"path/filepath"
 	"strings"
 )
 
@@ -37,46 +32,26 @@ type Snapshot struct {
 }
 
 func ReadSnapshot(ctx context.Context, path string) (Snapshot, error) {
-	var snapshot Snapshot
-	root, err := os.OpenRoot(filepath.Dir(path))
+	b, err := inventory.ReadSBOMFile(ctx, path)
 	if err != nil {
-		return snapshot, errors.New("cannot open SBOM directory")
-	}
-	defer root.Close()
-	b, err := safeio.ReadRegular(ctx, root, filepath.Base(path), inventory.MaxOutputBytes)
-	if err != nil {
-		return snapshot, errors.New("cannot safely read SBOM")
+		return Snapshot{}, err
 	}
 	return DecodeSnapshot(ctx, b)
 }
 
 func DecodeSnapshot(ctx context.Context, b []byte) (Snapshot, error) {
 	var snapshot Snapshot
-	if err := inventory.ValidateSBOM(ctx, b); err != nil {
+	bom, err := inventory.DecodeCycloneDX(ctx, b)
+	if err != nil {
 		return snapshot, err
 	}
-	var bom struct {
-		Format   string `json:"bomFormat"`
-		Spec     string `json:"specVersion"`
-		Metadata struct {
-			Properties []inventory.Property `json:"properties"`
-		} `json:"metadata"`
-		Components json.RawMessage `json:"components"`
-	}
-	if json.Unmarshal(b, &bom) != nil || bom.Format != "CycloneDX" || bom.Spec != "1.6" || bom.Components == nil || bytes.Equal(bytes.TrimSpace(bom.Components), []byte("null")) {
-		return snapshot, errors.New("expected bounded CycloneDX 1.6 inventory with a components array")
-	}
-	var components []inventory.Component
-	if json.Unmarshal(bom.Components, &components) != nil {
-		return snapshot, errors.New("expected bounded CycloneDX 1.6 inventory with a components array")
-	}
-	if len(components) > inventory.MaxComponents {
-		return snapshot, errors.New("inventory exceeds 50,000 components; no data was sent")
+	if bom.Spec != "1.6" || bom.Nested {
+		return snapshot, errors.New("expected a flat CycloneDX 1.6 inventory; normalize external SBOMs with import first")
 	}
 	coverage := "partial"
 	coverageFound := false
 	kernel := ""
-	for _, p := range bom.Metadata.Properties {
+	for _, p := range bom.Properties {
 		if p.Name == "awarely:running-kernel" {
 			if kernel != "" || !inventory.ValidKernel(p.Value) {
 				return snapshot, errors.New("invalid or duplicate running kernel")
@@ -95,7 +70,7 @@ func DecodeSnapshot(ctx context.Context, b []byte) (Snapshot, error) {
 	}
 	snapshot = Snapshot{SchemaVersion: 1, RunningKernel: kernel, Coverage: coverage, Components: []Component{}}
 	seen := map[string]bool{}
-	for _, c := range components {
+	for _, c := range bom.Components {
 		if err := ctx.Err(); err != nil {
 			return Snapshot{}, err
 		}
