@@ -17,10 +17,12 @@ type Dependency struct {
 	Ref       string   `json:"ref"`
 	DependsOn []string `json:"dependsOn"`
 }
+type License struct {
+	Name string `json:"name"`
+}
 type LicenseChoice struct {
-	License struct {
-		Name string `json:"name"`
-	} `json:"license"`
+	License    *License `json:"license,omitempty"`
+	Expression string   `json:"expression,omitempty"`
 }
 type Distribution struct {
 	Type   string   `json:"type"`
@@ -40,20 +42,42 @@ type lockEntry struct {
 
 var licenseLabel = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9.+-]{0,89}$`)
 
-func addEvidence(c *Component, p lockEntry) {
-	if l, ok := p.License.(string); ok && licenseLabel.MatchString(l) {
-		var choice LicenseChoice
-		choice.License.Name = l
-		c.Licenses = []LicenseChoice{choice}
-	}
-	// Registry integrity describes the tarball, not a local installation. Never
-	// copy a private registry, signed URL or arbitrary path from the lockfile.
-	basename := c.Name[strings.LastIndex(c.Name, "/")+1:]
-	standard := "https://registry.npmjs.org/" + c.Name + "/-/" + basename + "-" + c.Version + ".tgz"
-	if p.Resolved != standard || strings.ContainsAny(c.Version, "/?#%") {
+// Conservative profile for common two-license SPDX expressions. Keep
+// expression syntax separate from the single-label allowlist.
+var licensePair = regexp.MustCompile(`^(?:MIT|ISC|BSD-2-Clause|BSD-3-Clause|Apache-2\.0|Zlib) (?:AND|OR) (?:MIT|ISC|BSD-2-Clause|BSD-3-Clause|Apache-2\.0|Zlib)$`)
+
+func addLicense(c *Component, label string, expression bool) {
+	if !expression && licenseLabel.MatchString(label) && known(label) {
+		c.Licenses = []LicenseChoice{{License: &License{Name: label}}}
 		return
 	}
-	ref := Distribution{Type: "distribution", URL: standard}
+	if strings.HasPrefix(label, "(") && strings.HasSuffix(label, ")") {
+		label = label[1 : len(label)-1]
+	}
+	if licensePair.MatchString(label) {
+		c.Licenses = []LicenseChoice{{Expression: label}}
+	}
+}
+
+func npmDistribution(c *Component) string {
+	if !strings.HasPrefix(c.PURL, "pkg:npm/") || !npmName.MatchString(c.Name) || !npmVersion.MatchString(c.Version) {
+		return ""
+	}
+	basename := c.Name[strings.LastIndex(c.Name, "/")+1:]
+	return "https://registry.npmjs.org/" + c.Name + "/-/" + basename + "-" + c.Version + ".tgz"
+}
+
+func addEvidence(c *Component, p lockEntry) {
+	if l, ok := p.License.(string); ok {
+		addLicense(c, l, false)
+	}
+	// Registry integrity describes the archive. Never copy a private registry
+	// or an arbitrary path from a lockfile.
+	standard := npmDistribution(c)
+	if standard == "" || p.Resolved != standard {
+		return
+	}
+	var hashes []Digest
 	for _, token := range strings.Fields(p.Integrity) {
 		alg, b64, ok := strings.Cut(token, "-")
 		if !ok || len(b64) > 90 {
@@ -62,11 +86,10 @@ func addEvidence(c *Component, p lockEntry) {
 		name := map[string]string{"sha256": "SHA-256", "sha384": "SHA-384", "sha512": "SHA-512"}[alg]
 		decoded, err := base64.StdEncoding.Strict().DecodeString(b64)
 		if err == nil && name != "" && len(decoded)*2 == hashLengths[name] {
-			ref.Hashes = []Digest{{name, hex.EncodeToString(decoded)}}
-			break
+			hashes = append(hashes, Digest{name, hex.EncodeToString(decoded)})
 		}
 	}
-	c.ExternalReferences = []Distribution{ref}
+	c.ExternalReferences = []Distribution{{Type: "distribution", URL: standard, Hashes: distributionHashes(hashes)}}
 }
 
 func (r *Result) lockEvidence(ctx context.Context, data []byte) error {

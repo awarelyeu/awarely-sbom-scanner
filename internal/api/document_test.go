@@ -15,6 +15,10 @@ func TestDocumentMetadataIsLocal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	component.Manufacturer = &inventory.Organization{Name: "Local Maker"}
+	component.Supplier = &inventory.Organization{Name: "Local Supplier"}
+	component.CPE = "cpe:2.3:a:vendor:demo:1.2.3:*:*:*:*:*:*:*"
+	component.ExternalReferences = []inventory.Distribution{{Type: "distribution", URL: "https://registry.npmjs.org/demo/-/demo-1.2.3.tgz"}}
 	r := inventory.Result{Components: []inventory.Component{component}, Author: "Local author", SyftVersion: "1.2.3", Lifecycle: inventory.Lifecycle{Name: "Syft directory scan"}}
 	when := time.Date(2026, 10, 1, 1, 30, 0, 0, time.FixedZone("local", 2*60*60))
 	data, err := inventory.Marshal(r, "sample", "test", when)

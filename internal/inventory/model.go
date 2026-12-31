@@ -33,7 +33,13 @@ type Property struct {
 	Name  string `json:"name"`
 	Value string `json:"value"`
 }
+type Organization struct {
+	Name string `json:"name"`
+}
 type Component struct {
+	Manufacturer       *Organization   `json:"manufacturer,omitempty"`
+	Supplier           *Organization   `json:"supplier,omitempty"`
+	CPE                string          `json:"cpe,omitempty"`
 	Type               string          `json:"type"`
 	Ref                string          `json:"bom-ref"`
 	Name               string          `json:"name"`

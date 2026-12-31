@@ -63,7 +63,11 @@ for arch in ["amd64", "arm64"]:
     sbom = {"bomFormat": "CycloneDX", "specVersion": "1.6", "version": 1,
             "metadata": {"timestamp": timestamp, "lifecycles": [{"phase": "build"}],
                          "tools": {"components": [{"type": "application", "name": "awarely-scan release packager", "version": revision}]},
-                         "component": {"type": "application", "name": "awarely-scan", "version": version,
+                         "component": {"type": "application", "name": "awarely-scan", "version": version, "bom-ref": "scanner",
+                                      "manufacturer": {"name": "Awarely contributors"},
+                                      "supplier": {"name": "Awarely"},
+                                      "purl": "pkg:github/awarelyeu/awarely-sbom-scanner@" + version,
+                                      "externalReferences": [{"type": "vcs", "url": "https://github.com/awarelyeu/awarely-sbom-scanner/commit/" + revision}],
                                       "hashes": [{"alg": "SHA-256", "content": digest}]},
                          "properties": [{"name": "awarely:source-revision", "value": revision},
                                         {"name": "awarely:sbom-type", "value": "build"},
@@ -71,9 +75,16 @@ for arch in ["amd64", "arm64"]:
                                         {"name": "awarely:timestamp-basis", "value": "source-commit-time"},
                                         {"name": "awarely:target", "value": "linux/" + arch},
                                         {"name": "awarely:third-party-go-modules", "value": "none"}]},
-            "components": [{"type": "framework", "name": "stdlib", "description": "Go runtime and standard library", "version": go_version.removeprefix("go"),
+            "components": [{"type": "framework", "name": "stdlib", "bom-ref": "stdlib", "description": "Go runtime and standard library", "version": go_version.removeprefix("go"),
                             "purl": "pkg:golang/stdlib@" + go_version.removeprefix("go"),
-                            "properties": [{"name": "awarely:coverage", "value": "aggregate toolchain component; bundled notices included"}]}],
+                            "externalReferences": [
+                                {"type": "vcs", "url": "https://go.googlesource.com/go/+/refs/tags/" + go_version},
+                                {"type": "license", "url": "https://raw.githubusercontent.com/golang/go/" + go_version + "/LICENSE",
+                                 "hashes": [{"alg": "SHA-256", "content": hashlib.sha256(notices["licenses/GO-LICENSE.txt"]).hexdigest()}]}],
+                            "properties": [{"name": "awarely:missing-evidence", "value": "unknown, not inferred"},
+                                           {"name": "awarely:go-license", "value": "BSD-3-Clause; see bundled notices for additional licenses"},
+                                           {"name": "awarely:coverage", "value": "aggregate toolchain component; bundled notices included"}]}],
+            "dependencies": [{"ref": "scanner", "dependsOn": ["stdlib"]}],
             "compositions": [{"aggregate": "incomplete"}]}
     if args.author:
         sbom["metadata"]["authors"] = [{"name": args.author.strip()}]

@@ -76,6 +76,7 @@ func (r *Result) importComponents(ctx context.Context, components []CycloneDXCom
 	return r.importMapped(ctx, components, nil)
 }
 func (r *Result) importMapped(ctx context.Context, components []CycloneDXComponent, mapping map[string]string) error {
+	ambiguous := map[string]bool{}
 	for _, c := range components {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -157,11 +158,22 @@ func (r *Result) importMapped(ctx context.Context, components []CycloneDXCompone
 		if version == "" {
 			r.Warn("VERSION_UNKNOWN")
 		}
-		if mapping != nil && c.Ref != "" {
-			mapping[c.Ref] = component.Ref
+		if mapping != nil {
+			// An unreferenced duplicate is still an ambiguous installation.
+			if _, duplicate := r.seen[component.Ref]; duplicate {
+				ambiguous[component.Ref] = true
+			}
+			if c.Ref != "" {
+				mapping[c.Ref] = component.Ref
+			}
 		}
 		if err := r.Add(component); err != nil {
 			return err
+		}
+	}
+	for ref, id := range mapping {
+		if ambiguous[id] {
+			delete(mapping, ref)
 		}
 	}
 	return nil

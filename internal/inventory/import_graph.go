@@ -18,9 +18,12 @@ func (r *Result) importEvidence(ctx context.Context, data []byte, refs map[strin
 		}
 		Dependencies []Dependency
 		Components   []struct {
-			Ref      string `json:"bom-ref"`
-			Hashes   []Digest
-			Licenses []struct {
+			Ref                    string `json:"bom-ref"`
+			Hashes                 []Digest
+			Manufacturer, Supplier Organization
+			CPE                    string
+			ExternalReferences     []Distribution
+			Licenses               []struct {
 				License    struct{ ID, Name string }
 				Expression string
 			}
@@ -30,15 +33,6 @@ func (r *Result) importEvidence(ctx context.Context, data []byte, refs map[strin
 		return errors.New("invalid dependency evidence")
 	}
 	r.graphStatus = "partial"
-	counts := map[string]int{}
-	for _, id := range refs {
-		counts[id]++
-	}
-	for ref, id := range refs {
-		if counts[id] > 1 {
-			delete(refs, ref)
-		}
-	}
 	if root := doc.Metadata.Component.Ref; root != "" {
 		refs[root] = appRoot
 	}
@@ -49,6 +43,22 @@ func (r *Result) importEvidence(ctx context.Context, data []byte, refs map[strin
 			continue
 		}
 		c := &r.Components[i]
+		c.Manufacturer = organization(item.Manufacturer.Name)
+		c.Supplier = organization(item.Supplier.Name)
+		c.CPE = versionedCPE(item.CPE, c.Version)
+		if url := npmDistribution(c); url != "" {
+			var hashes []Digest
+			matched := false
+			for _, ref := range item.ExternalReferences {
+				if ref.Type == "distribution" && ref.URL == url {
+					matched = true
+					hashes = append(hashes, ref.Hashes...)
+				}
+			}
+			if matched {
+				c.ExternalReferences = []Distribution{{Type: "distribution", URL: url, Hashes: distributionHashes(hashes)}}
+			}
+		}
 		for _, h := range item.Hashes {
 			if h.Algorithm == "SHA-256" || h.Algorithm == "SHA-384" || h.Algorithm == "SHA-512" {
 				if len(h.Content) != hashLengths[h.Algorithm] || !hexDigest.MatchString(h.Content) {
@@ -60,7 +70,9 @@ func (r *Result) importEvidence(ctx context.Context, data []byte, refs map[strin
 		if len(item.Licenses) == 1 {
 			l := item.Licenses[0]
 			if l.Expression == "" && (l.License.ID == "") != (l.License.Name == "") {
-				addEvidence(c, lockEntry{License: l.License.ID + l.License.Name})
+				addLicense(c, l.License.ID+l.License.Name, false)
+			} else if l.License.ID == "" && l.License.Name == "" {
+				addLicense(c, l.Expression, true)
 			}
 		}
 	}
