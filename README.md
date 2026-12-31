@@ -7,7 +7,7 @@ Generate a local **CycloneDX SBOM** from application manifests or a focused sele
 
 Built for [Awarely Monitor](https://monitor.awarely.ro/en), with a standalone local workflow you can inspect and use independently.
 
-**Stable release: v0.16.0 for Linux amd64 and arm64.** Local collection is independent of an account. Remote operations require Awarely Monitor Pro and a scoped machine credential created by an organization manager with MFA. The Jenkins integration is maintained in the dedicated [awarely-scan-plugin repository](https://github.com/jenkinsci/awarely-scan-plugin) with separate versions and verified releases.
+**Stable release: v0.17.0 for Linux amd64 and arm64.** Local collection is independent of an account. Remote operations require Awarely Monitor Pro and a scoped machine credential created by an organization manager with MFA. The Jenkins integration is maintained in the dedicated [awarely-scan-plugin repository](https://github.com/jenkinsci/awarely-scan-plugin) with separate versions and verified releases.
 
 | Workflow | Available |
 | --- | --- |
@@ -64,6 +64,8 @@ Run `awarely-scan validate --input application.cdx.json` to check the inventory 
 After [verifying the release archive](docs/releases.md), check its Build SBOM against the extracted binary with `awarely-scan validate --input binary-sbom.cdx.json --artifact ./awarely-scan --binding sbom-binding.json`. This offline check requires all three files from the same release and architecture.
 
 ## Optional offline review
+
+With explicit component references, `import --details` keeps declared manufacturer and supplier names, supported version-matched CPEs and canonical public npm archive references locally. Use `inspect --require distributionHash` for archive SHA-2 and `--require hash` for component SHA-2. These checks measure declared evidence only.
 
 With npm lockfiles v2/v3, `app --details` records direct and transitive edges for selected packages. Missing or merged entries can leave the graph partial. A public registry digest belongs to the distribution archive. Missing producer, hash and license evidence remains unknown. The default CLI and Jenkins commands stay unchanged.
 

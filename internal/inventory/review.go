@@ -25,9 +25,7 @@ type projection struct {
 	}
 	Components []struct {
 		Component
-		Manufacturer, Supplier struct{ Name string }
-		CPE                    string
-		Choices                []struct {
+		Choices []struct {
 			License    struct{ ID, Name string }
 			Expression string
 		} `json:"licenses"`
@@ -115,7 +113,7 @@ func InspectWithPolicy(ctx context.Context, data []byte, policy, require string,
 	}
 	q.Components = len(p.Components)
 	required := map[string]bool{}
-	evidence := EvidenceReport{Missing: map[string]int{"version": 0, "purl": 0, "manufacturer": 0, "supplier": 0, "cpe": 0, "hash": 0, "uri": 0, "license": 0, "relationship": 0}, Freshness: "unknown"}
+	evidence := EvidenceReport{Missing: map[string]int{"version": 0, "purl": 0, "manufacturer": 0, "supplier": 0, "cpe": 0, "hash": 0, "distributionHash": 0, "uri": 0, "license": 0, "relationship": 0}, Freshness: "unknown"}
 	if maxDays < 0 || maxDays > 3650 {
 		return q, errors.New("invalid age limit")
 	}
@@ -167,11 +165,13 @@ func InspectWithPolicy(ctx context.Context, data []byte, policy, require string,
 			if err := ctx.Err(); err != nil {
 				return Quality{}, err
 			}
-			hasURI := false
+			hasURI, archive := false, false
 			for _, ref := range c.ExternalReferences {
 				if u, e := url.Parse(ref.URL); e == nil && u.Scheme == "https" && u.Hostname() != "" && u.User == nil {
 					hasURI = true
-					break
+					if ref.Type == "distribution" && len(distributionHashes(ref.Hashes)) > 0 {
+						archive = true
+					}
 				}
 			}
 			strong := false
@@ -189,7 +189,7 @@ func InspectWithPolicy(ctx context.Context, data []byte, policy, require string,
 			default:
 				evidence.Transitive++
 			}
-			for k, v := range map[string]bool{"version": known(c.Version), "purl": known(c.PURL), "manufacturer": known(c.Manufacturer.Name), "supplier": known(c.Supplier.Name), "license": hasLicense, "cpe": strings.HasPrefix(c.CPE, "cpe:2.3:") || strings.HasPrefix(c.CPE, "cpe:/"), "uri": hasURI, "hash": strong, "relationship": depth > 0} {
+			for k, v := range map[string]bool{"version": known(c.Version), "purl": known(c.PURL), "manufacturer": c.Manufacturer != nil && known(c.Manufacturer.Name), "supplier": c.Supplier != nil && known(c.Supplier.Name), "license": hasLicense, "cpe": strings.HasPrefix(c.CPE, "cpe:2.3:") || strings.HasPrefix(c.CPE, "cpe:/"), "uri": hasURI, "hash": strong, "distributionHash": archive, "relationship": depth > 0} {
 				if !v {
 					evidence.Missing[k]++
 					if required[k] {

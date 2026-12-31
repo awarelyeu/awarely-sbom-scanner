@@ -1,3 +1,10 @@
+# v0.17.0 — Component and archive evidence
+
+- Keep declared manufacturer and supplier names, version-matched CPEs and public npm tarball references locally with `import --details`. Ambiguous installations stay unknown.
+- Check HTTPS distribution SHA-2 with `inspect --require distributionHash`. Component hash checks remain separate. Supported two-license expressions always require manual review.
+- Include the scanner source revision, Go source and bundled Go license file digest in the binary SBOM. The aggregate Go component remains partial.
+- Default collection, Monitor requests and exit codes are unchanged. See [offline review](https://github.com/awarelyeu/awarely-sbom-scanner/blob/v0.17.0/docs/api.md#offline-review).
+
 # v0.16.0 — Offline SBOM evidence and signed OpenVEX
 
 - Keep resolvable local dependency edges across supported package ecosystems with `import --details`.
