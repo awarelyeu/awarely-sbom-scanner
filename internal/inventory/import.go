@@ -29,6 +29,10 @@ func ReadSBOMFile(ctx context.Context, path string) ([]byte, error) {
 // package identity fields survive; URLs, file paths and arbitrary properties
 // from the producer are neither followed nor forwarded to the service.
 func Import(ctx context.Context, path string) (Result, error) {
+	return ImportWithDetails(ctx, path, false)
+}
+
+func ImportWithDetails(ctx context.Context, path string, details bool) (Result, error) {
 	r := Result{Lifecycle: Lifecycle{Name: normalization}, Scope: "imported-sbom", Inputs: []string{"CycloneDX JSON"}}
 	data, err := ReadSBOMFile(ctx, path)
 	if err != nil {
@@ -52,14 +56,26 @@ func Import(ctx context.Context, path string) (Result, error) {
 			r.Warn("INPUT_DECLARED_INCOMPLETE")
 		}
 	}
-	if err := r.importComponents(ctx, bom.Components); err != nil {
+	var mapping map[string]string
+	if details {
+		mapping = map[string]string{}
+	}
+	if err := r.importMapped(ctx, bom.Components, mapping); err != nil {
 		return Result{}, err
+	}
+	if details {
+		if err := r.importEvidence(ctx, data, mapping); err != nil {
+			return Result{}, err
+		}
 	}
 	r.Notices = append(r.Notices, "IMPORTED_SBOM: coverage describes the selected file, not deployment completeness or producer authenticity")
 	return r, nil
 }
 
 func (r *Result) importComponents(ctx context.Context, components []CycloneDXComponent) error {
+	return r.importMapped(ctx, components, nil)
+}
+func (r *Result) importMapped(ctx context.Context, components []CycloneDXComponent, mapping map[string]string) error {
 	for _, c := range components {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -140,6 +156,9 @@ func (r *Result) importComponents(ctx context.Context, components []CycloneDXCom
 		}
 		if version == "" {
 			r.Warn("VERSION_UNKNOWN")
+		}
+		if mapping != nil && c.Ref != "" {
+			mapping[c.Ref] = component.Ref
 		}
 		if err := r.Add(component); err != nil {
 			return err

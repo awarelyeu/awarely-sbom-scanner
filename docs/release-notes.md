@@ -1,3 +1,11 @@
+# v0.16.0 — Offline SBOM evidence and signed OpenVEX
+
+- Keep resolvable local dependency edges across supported package ecosystems with `import --details`.
+- Check required fields and document age in CI using `inspect --require version,purl --max-age-days 90`.
+- Verify detached Ed25519 signatures and issuer pins with the new offline `vex` command. Review statements separately from scan results.
+- Preserve SHA-256, SHA-384 and SHA-512 component hashes in the supported CycloneDX and SPDX 3.0.1 conversion profile. Keep the original document because conversion is lossy.
+- Default collection, API requests, Jenkins exit codes and severity thresholds stay unchanged. See [offline review](docs/api.md#offline-review) for limits.
+
 # v0.15.0 — Offline SBOM validation and document metadata
 
 - Check the inventory profile of a CycloneDX JSON 1.4–1.7 file locally with `awarely-scan validate --input FILE`. Invalid component identities or unresolved references can now stop an import. Validation covers the inventory fields and does not verify authenticity.

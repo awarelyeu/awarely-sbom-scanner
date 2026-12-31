@@ -7,7 +7,7 @@ Generate a local **CycloneDX SBOM** from application manifests or a focused sele
 
 Built for [Awarely Monitor](https://monitor.awarely.ro/en), with a standalone local workflow you can inspect and use independently.
 
-**Stable release: v0.15.0 for Linux amd64 and arm64.** Local collection is independent of an account. Remote operations require Awarely Monitor Pro and a scoped machine credential created by an organization manager with MFA. The Jenkins integration is maintained in the dedicated [awarely-scan-plugin repository](https://github.com/jenkinsci/awarely-scan-plugin) with separate versions and verified releases.
+**Stable release: v0.16.0 for Linux amd64 and arm64.** Local collection is independent of an account. Remote operations require Awarely Monitor Pro and a scoped machine credential created by an organization manager with MFA. The Jenkins integration is maintained in the dedicated [awarely-scan-plugin repository](https://github.com/jenkinsci/awarely-scan-plugin) with separate versions and verified releases.
 
 | Workflow | Available |
 | --- | --- |
@@ -72,9 +72,11 @@ awarely-scan app --path . --ecosystem npm --details --output detailed.cdx.json
 awarely-scan inspect --input detailed.cdx.json --allow-licenses MIT,Apache-2.0
 awarely-scan convert --input detailed.cdx.json --to spdx-3.0.1 --allow-loss --output packages.spdx.json
 awarely-scan convert --input packages.spdx.json --to cyclonedx-1.7 --allow-loss --output packages.cdx.json
+awarely-scan import --input packages.cdx.json --details --output reviewed.cdx.json
+awarely-scan inspect --input detailed.cdx.json --require version,purl --max-age-days 90
 ```
 
-The optional CI allowlist checks one exact label per component. Exit 0 means the check passed, 1 means policy failure and 2 means invalid input or options. Unknown or compound licenses require review. Conversion creates a new, incomplete document and keeps only package names, versions, PURLs and local dependency edges. It loses original identifiers, some relationships, signatures, licenses, hashes and other metadata. Keep the original.
+The optional CI allowlist checks one exact label per component. Exit 0 means the check passed, 1 means policy failure and 2 means invalid input or options. Unknown or compound licenses require review. Conversion creates a new, incomplete document and keeps package names, versions, PURLs, local dependency edges and component SHA-256/384/512 hashes. It loses original identifiers, some relationships, signatures, licenses, other hashes and other metadata. Keep the original. With import --details the scanner retains local relationships between distinct identities and selected CycloneDX evidence. Coverage remains partial. Use --require and --max-age-days to fail CI on missing evidence or a stale or undated SBOM. The vex command needs an Ed25519 signature, public key and independently trusted fingerprint and author. It leaves check results unchanged.
 
 See [offline assessment and conversion limits](docs/api.md#offline-review) for supported profiles, exit codes and `assess`.
 

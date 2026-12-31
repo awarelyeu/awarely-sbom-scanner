@@ -93,4 +93,21 @@ The [Jenkins integration](https://github.com/jenkinsci/awarely-scan-plugin) invo
 
 `inspect` counts missing versions, PURLs and unknown licenses on flat CycloneDX lists. CI can require an exact license label with `--allow-licenses`. Review multi-license choices, expressions and missing fields separately. A label match alone does not determine legal rights.
 
-`convert` supports flat CycloneDX inventory JSON with one named root and local dependsOn edges, and a single-document SPDX 3.0.1 JSON-LD profile with a shared CreationInfo, one software_Sbom, one root software_Package, contained packages and local dependsOn relationships. Use the fixed SPDX context. The scanner does not load remote contexts. Output targets are spdx-3.0.1, cyclonedx-1.6 and cyclonedx-1.7. Preserve the source. Conversion requires `--allow-loss` and a new destination. A normalized graph loses original document identity, lifecycle, signatures, properties, hashes, licenses, external evidence, classification, dependency completeness and empty relationship lists. Check generated documents against the target schema. For API operations, run `import` on CycloneDX first. Never substitute a conversion for signed release evidence.
+`convert` supports flat CycloneDX inventory JSON with one named root and local dependsOn edges, and a single-document SPDX 3.0.1 JSON-LD profile with a shared CreationInfo, one software_Sbom, one root software_Package, contained packages and local dependsOn relationships. Use the fixed SPDX context. The scanner does not load remote contexts. Output targets are spdx-3.0.1, cyclonedx-1.6 and cyclonedx-1.7. Preserve the source. Conversion requires `--allow-loss` and a new destination. A normalized graph loses original document identity, lifecycle, signatures, properties, hashes other than SHA-256/384/512 component digests, licenses, external evidence, classification, dependency completeness and empty relationship lists. Check generated documents against the target schema. For API operations, run `import` on CycloneDX first. Never substitute a conversion for signed release evidence.
+
+### Evidence and age policies
+
+Use `import --details` for CycloneDX with explicit component references and local edges. The normalizer remaps the references of supported package ecosystems. It omits ambiguous merged installations, unresolved endpoints and private URLs. It retains SHA-256/384/512 package hashes and single labels on top-level components. Keep the original for other evidence. Default imports still emit identities only.
+
+Use `inspect --require version,purl,relationship --max-age-days 90` on the **original** flat document before conversion. A converted or normalized document has a new creation time. Also available are `manufacturer`, `supplier`, `license`, `uri` (HTTPS), `cpe` and `hash` (component SHA-256/384/512). These are presence checks. A relationship must lead from the document root. Unreachable components remain unlinked. Set the age limit to 1–3650 days. Missing dates and dates more than five minutes ahead fail the age policy. Exit 0 means the policy passed, 1 means failed, 2 means invalid input. Use a CI schedule when periodic checks are required.
+
+### Signed OpenVEX
+
+Obtain the expected author and lowercase SHA-256 fingerprint of the DER SubjectPublicKeyInfo from a trusted source independent of the statement. Use an Ed25519 public key in SPKI PEM and a detached 64-byte signature of the exact JSON bytes. Never use a private key with this command.
+
+```sh
+awarely-scan vex --input detailed.cdx.json --vex statement.json --signature statement.sig \
+  --public-key publisher.pem --fingerprint "$TRUSTED_SPKI_SHA256" --author "$EXPECTED_AUTHOR" --max-age-days 90
+```
+
+The OpenVEX 0.2.0 subset requires a recognized advisory ID and exact versioned product PURL. Subcomponent statements and unmatched products count as unmatched. Duplicate decisions are rejected. Both the statement and document must be within the age limit (default 90 days). The output is separate from scanner findings. A signed `not_affected` statement applies only to its advisory and product and requires an impact statement or supported justification. The verifier cannot establish publisher authority, revocation status, the latest revision or correctness of the assertion. Exit 0 means at least one match, 1 means no exact matches and 2 means invalid or untrusted input. Inspect the unmatched count even on success.
