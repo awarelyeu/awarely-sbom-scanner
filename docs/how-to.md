@@ -656,6 +656,17 @@ Lockfiles include resolved direct/transitive, development and optional entries; 
 
 For broader collection using Syft, see step 6b.
 
+With npm lockfiles v2/v3, `app --details` records direct and transitive edges for selected packages. Missing or merged entries can leave the graph partial. A public registry digest belongs to the distribution archive. Missing producer, hash and license evidence remains unknown. The default CLI and Jenkins commands stay unchanged.
+
+```sh
+awarely-scan app --path . --ecosystem npm --details --output detailed.cdx.json
+awarely-scan inspect --input detailed.cdx.json --allow-licenses MIT,Apache-2.0
+awarely-scan convert --input detailed.cdx.json --to spdx-3.0.1 --allow-loss --output packages.spdx.json
+awarely-scan convert --input packages.spdx.json --to cyclonedx-1.7 --allow-loss --output packages.cdx.json
+```
+
+The optional CI allowlist checks one exact label per component. Exit 0 means the check passed, 1 means policy failure and 2 means invalid input or options. Unknown or compound licenses require review. Conversion creates a new, incomplete document and keeps only package names, versions, PURLs and local dependency edges. It loses original identifiers, some relationships, signatures, licenses, hashes and other metadata. Keep the original.
+
 
 <a id="syft-automation"></a>
 
@@ -961,6 +972,8 @@ Package changes, boot and the six-hour timer trigger sync of installed packages 
 4. In Assets, generate the complete inventory check. The list is a preview; PDF and CSV include all matches, with versions and application associations. Download every part. ZIP adds JSON, saved inventory and a verification manifest.
 5. Configure alert channels, severities and schedules separately in Settings → Alerts. Local collection, check, sync and on-demand reports do not send retrospective alert emails. Saved inventory is used by configured future alerts.
 6. A filtered Critical-only alert email and a later full report can have different scopes/times. Review the source, version precision, inventory snapshot and reporting period before comparing counts.
+
+Run `awarely-scan assess --input inventory.cdx.json --report report.json` with the exact check inventory. Version matches, product hints and missing evaluations stay distinct. No matches leaves the outcome unknown.
 
 
 <a id="after-remediation"></a>

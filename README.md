@@ -63,6 +63,21 @@ Run `awarely-scan validate --input application.cdx.json` to check the inventory 
 
 After [verifying the release archive](docs/releases.md), check its Build SBOM against the extracted binary with `awarely-scan validate --input binary-sbom.cdx.json --artifact ./awarely-scan --binding sbom-binding.json`. This offline check requires all three files from the same release and architecture.
 
+## Optional offline review
+
+With npm lockfiles v2/v3, `app --details` records direct and transitive edges for selected packages. Missing or merged entries can leave the graph partial. A public registry digest belongs to the distribution archive. Missing producer, hash and license evidence remains unknown. The default CLI and Jenkins commands stay unchanged.
+
+```sh
+awarely-scan app --path . --ecosystem npm --details --output detailed.cdx.json
+awarely-scan inspect --input detailed.cdx.json --allow-licenses MIT,Apache-2.0
+awarely-scan convert --input detailed.cdx.json --to spdx-3.0.1 --allow-loss --output packages.spdx.json
+awarely-scan convert --input packages.spdx.json --to cyclonedx-1.7 --allow-loss --output packages.cdx.json
+```
+
+The optional CI allowlist checks one exact label per component. Exit 0 means the check passed, 1 means policy failure and 2 means invalid input or options. Unknown or compound licenses require review. Conversion creates a new, incomplete document and keeps only package names, versions, PURLs and local dependency edges. It loses original identifiers, some relationships, signatures, licenses, hashes and other metadata. Keep the original.
+
+See [offline assessment and conversion limits](docs/api.md#offline-review) for supported profiles, exit codes and `assess`.
+
 ## Guided quick start
 
 After [verified installation](docs/how-to.md#quick-install), run:

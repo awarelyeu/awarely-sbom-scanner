@@ -793,6 +793,19 @@
         {
           "type": "paragraph",
           "text": "For broader collection using Syft, see step 6b."
+        },
+        {
+          "type": "paragraph",
+          "text": "With npm lockfiles v2/v3, `app --details` records direct and transitive edges for selected packages. Missing or merged entries can leave the graph partial. A public registry digest belongs to the distribution archive. Missing producer, hash and license evidence remains unknown. The default CLI and Jenkins commands stay unchanged."
+        },
+        {
+          "type": "code",
+          "language": "sh",
+          "code": "awarely-scan app --path . --ecosystem npm --details --output detailed.cdx.json\nawarely-scan inspect --input detailed.cdx.json --allow-licenses MIT,Apache-2.0\nawarely-scan convert --input detailed.cdx.json --to spdx-3.0.1 --allow-loss --output packages.spdx.json\nawarely-scan convert --input packages.spdx.json --to cyclonedx-1.7 --allow-loss --output packages.cdx.json"
+        },
+        {
+          "type": "paragraph",
+          "text": "The optional CI allowlist checks one exact label per component. Exit 0 means the check passed, 1 means policy failure and 2 means invalid input or options. Unknown or compound licenses require review. Conversion creates a new, incomplete document and keeps only package names, versions, PURLs and local dependency edges. It loses original identifiers, some relationships, signatures, licenses, hashes and other metadata. Keep the original."
         }
       ]
     },
@@ -1124,6 +1137,10 @@
             "Configure alert channels, severities and schedules separately in Settings → Alerts. Local collection, check, sync and on-demand reports do not send retrospective alert emails. Saved inventory is used by configured future alerts.",
             "A filtered Critical-only alert email and a later full report can have different scopes/times. Review the source, version precision, inventory snapshot and reporting period before comparing counts."
           ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Run `awarely-scan assess --input inventory.cdx.json --report report.json` with the exact check inventory. Version matches, product hints and missing evaluations stay distinct. No matches leaves the outcome unknown."
         }
       ]
     },

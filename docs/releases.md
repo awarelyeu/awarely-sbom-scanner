@@ -52,3 +52,7 @@ From v0.9.0-alpha.1, `awarely-scan update --check` discovers eligible releases w
 `update --rollback` restores one previous local binary after confirmation. Backups are private and tied to the replacement digest. No remote inventory or credentials are changed. See the [user walkthrough](how-to.md#scanner-updates), including how to upgrade older CLIs with the installer.
 
 Managed Syft versions and architecture digests are changed only in an Awarely release. Maintainers verify upstream signed checksum metadata and both archives, then run native/import/guided and offline interoperability checks on both architectures before publishing. The guided scanner has no arbitrary Syft version or latest-download setting. Previous tool cache entries remain available for rollback.
+
+## Verifying a signed binding
+
+For a producer providing a detached DER ECDSA P-256/SHA-256 signature over the exact binding bytes, append `--signature sbom-binding.sig --public-key trusted.pem` to the artifact validation command. Pin the public SPKI PEM through an independent trusted channel. Never trust a key solely because it accompanied a download. This does not replace the required GitHub archive attestation. Signing a binding does not establish inventory completeness.

@@ -656,6 +656,17 @@ Lockfile-urile includ versiunile rezolvate pentru intrările directe/tranzitive,
 
 Pentru colectare extinsă cu Syft, vezi pasul 6b.
 
+Pentru package-lock.json v2/v3, `app --details` descrie dependențele directe și tranzitive din fișier. Graful poate fi parțial când lipsesc pachete sau se reunesc mai multe copii. Hash-ul din referința de distribuție descrie arhiva din registrul public. Producătorul, hash-urile și licențele lipsă rămân necunoscute. Comenzile implicite CLI și Jenkins rămân neschimbate.
+
+```sh
+awarely-scan app --path . --ecosystem npm --details --output detailed.cdx.json
+awarely-scan inspect --input detailed.cdx.json --allow-licenses MIT,Apache-2.0
+awarely-scan convert --input detailed.cdx.json --to spdx-3.0.1 --allow-loss --output packages.spdx.json
+awarely-scan convert --input packages.spdx.json --to cyclonedx-1.7 --allow-loss --output packages.cdx.json
+```
+
+Lista opțională pentru CI verifică o singură etichetă exactă pentru fiecare componentă. Codul 0 indică succes, 1 încălcarea politicii, iar 2 o eroare de intrare sau opțiuni. Licențele compuse sau necunoscute cer verificare. Conversia generează un document nou, incomplet. Păstrează numai numele, versiunile, PURL și dependențele locale ale pachetelor. Se pierd identificatorii originali, unele relații, semnăturile, licențele, hash-urile și alte metadate. Păstrează originalul.
+
 
 <a id="syft-automation"></a>
 
@@ -961,6 +972,8 @@ Pachetele și kernelul activ sunt trimise după modificări, după pornire și l
 4. În Active, generează verificarea completă. Lista este o previzualizare; PDF și CSV includ toate potrivirile, versiunile și asocierile cu aplicațiile. Descarcă toate părțile. ZIP adaugă JSON, inventarul salvat și manifestul de verificare.
 5. Configurează separat canalele, severitățile și programul în Setări → Alerte. Colectarea locală, check, sync și rapoartele la cerere nu trimit emailuri retrospective. Inventarul salvat este folosit de alertele viitoare configurate.
 6. Un email filtrat doar Critical și un raport complet generat ulterior pot avea scopuri/momente diferite. Compară sursa, precizia pe versiune, snapshot-ul inventarului și perioada înainte de totaluri.
+
+Rulează `awarely-scan assess --input inventory.cdx.json --report report.json` cu inventarul exact folosit la check. Potrivirile pe versiune, cele doar pe produs și evaluările lipsă sunt distincte. Fără potrivire, verdictul rămâne necunoscut.
 
 
 <a id="after-remediation"></a>
