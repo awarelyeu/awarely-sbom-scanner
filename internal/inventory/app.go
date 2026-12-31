@@ -21,6 +21,10 @@ func App(ctx context.Context, path string) (Result, error) {
 // AppFor limits a guided selection to one ecosystem. An empty ecosystem keeps
 // the established app command's combined manifest behavior.
 func AppFor(ctx context.Context, path, ecosystem string) (Result, error) {
+	return AppWithDetails(ctx, path, ecosystem, false)
+}
+
+func AppWithDetails(ctx context.Context, path, ecosystem string, details bool) (Result, error) {
 	r := Result{Lifecycle: Lifecycle{Phase: "pre-build"}, Scope: "selected-directory-manifests; no recursion; no installed-package claim"}
 	if ecosystem != "" && ecosystem != "npm" && ecosystem != "python" {
 		return r, errors.New("unsupported native application ecosystem")
@@ -46,6 +50,9 @@ func AppFor(ctx context.Context, path, ecosystem string) (Result, error) {
 			err = ParsePackageJSON(ctx, b, &r)
 		} else {
 			err = ParseLock(ctx, b, &r)
+			if err == nil && details {
+				err = r.lockEvidence(ctx, b)
+			}
 		}
 		if err != nil {
 			return r, err
@@ -70,6 +77,9 @@ func AppFor(ctx context.Context, path, ecosystem string) (Result, error) {
 	}
 	if len(r.Components) == 0 {
 		r.Warn("NO_COMPONENTS_FOUND")
+	}
+	if details && (r.graphStatus == "" || len(r.Inputs) > 1 || len(r.Warnings) > 0) {
+		r.graphStatus = "partial"
 	}
 	return r, ctx.Err()
 }

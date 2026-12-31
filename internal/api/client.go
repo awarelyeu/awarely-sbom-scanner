@@ -193,6 +193,10 @@ func (c *Client) Check(ctx context.Context, s Snapshot) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	return validateResult(ctx, s, result)
+}
+
+func validateResult(ctx context.Context, s Snapshot, result []byte) ([]byte, error) {
 	var check struct {
 		Schema     int         `json:"schemaVersion"`
 		Status     string      `json:"status"`

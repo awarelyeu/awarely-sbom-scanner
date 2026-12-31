@@ -29,11 +29,14 @@ const help = `Awarely Scan — SBOM inventory, API check and source sync
 Usage:
   awarely-scan                      Guided setup when run in a terminal
   awarely-scan guided               Guided Linux/npm/Python/Java workflow
-  awarely-scan app --path DIR --output FILE [--name NAME] [--ecosystem npm|python]
+  awarely-scan app --path DIR --output FILE [--name NAME] [--ecosystem npm|python] [--details]
   awarely-scan host --output FILE [--select 'nginx*,openssl'] [--name NAME]
   awarely-scan host --all-packages --output FILE
   awarely-scan import --input FILE --output FILE [--name NAME]
   awarely-scan validate --input FILE  Check the CycloneDX inventory profile offline
+  awarely-scan inspect --input FILE [--allow-licenses MIT,Apache-2.0]
+  awarely-scan assess --input FILE --report REPORT.json
+  awarely-scan convert --input FILE --to spdx-3.0.1|cyclonedx-1.6|cyclonedx-1.7 --output FILE --allow-loss
   awarely-scan validate --input FILE --artifact FILE --binding FILE [--signature FILE --public-key FILE]
   awarely-scan syft --ecosystem java|python|npm|other --path DIR --output FILE [--allow-download]
   awarely-scan automation enable --credentials FILE   Enable Linux systemd host sync
@@ -139,6 +142,9 @@ func run(parent context.Context, args []string, out, errOut io.Writer) int {
 		}
 		return 0
 	}
+	if args[0] == "assess" || args[0] == "inspect" || args[0] == "convert" {
+		return review(parent, args, out, errOut)
+	}
 	if args[0] == "validate" {
 		return runValidate(parent, args[1:], out, errOut)
 	}
@@ -162,8 +168,9 @@ func run(parent context.Context, args []string, out, errOut io.Writer) int {
 	author := authorFlag(fs)
 	timeout := fs.Int("timeout", 60, "deadline")
 	var path, selection, ecosystem string
-	var all bool
+	var all, details bool
 	if mode == "app" {
+		fs.BoolVar(&details, "details", false, "include npm lock dependency and package evidence")
 		fs.StringVar(&path, "path", ".", "application directory")
 		fs.StringVar(&ecosystem, "ecosystem", "", "optional native ecosystem: npm or python")
 	} else if mode == "import" {
@@ -225,7 +232,7 @@ func run(parent context.Context, args []string, out, errOut io.Writer) int {
 	var err error
 	stopProgress := diagnostics.Step(ctx, "COLLECTING")
 	if mode == "app" {
-		r, err = inventory.AppFor(ctx, path, ecosystem)
+		r, err = inventory.AppWithDetails(ctx, path, ecosystem, details)
 	} else if mode == "import" {
 		r, err = inventory.Import(ctx, path)
 	} else {

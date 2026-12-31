@@ -34,12 +34,14 @@ type Property struct {
 	Value string `json:"value"`
 }
 type Component struct {
-	Type       string     `json:"type"`
-	Ref        string     `json:"bom-ref"`
-	Name       string     `json:"name"`
-	Version    string     `json:"version,omitempty"`
-	PURL       string     `json:"purl,omitempty"`
-	Properties []Property `json:"properties,omitempty"`
+	Type               string          `json:"type"`
+	Ref                string          `json:"bom-ref"`
+	Name               string          `json:"name"`
+	Version            string          `json:"version,omitempty"`
+	PURL               string          `json:"purl,omitempty"`
+	Properties         []Property      `json:"properties,omitempty"`
+	Licenses           []LicenseChoice `json:"licenses,omitempty"`
+	ExternalReferences []Distribution  `json:"externalReferences,omitempty"`
 }
 type Lifecycle struct {
 	Phase string `json:"phase,omitempty"`
@@ -58,6 +60,8 @@ type Result struct {
 	Inputs        []string
 	Scope         string
 	seen          map[string]int
+	graph         []Dependency
+	graphStatus   string
 }
 
 func (r *Result) Warn(code string) {
@@ -230,15 +234,20 @@ func Marshal(r Result, app, version string, now time.Time) ([]byte, error) {
 		props = append(props, Property{"awarely:author-status", "not-declared"})
 	}
 	metadata["properties"] = props
+	if r.graphStatus != "" {
+		metadata["properties"] = append(props, Property{"awarely:dependency-coverage", r.graphStatus}, Property{"awarely:missing-evidence", "unknown, not inferred"})
+		metadata["component"].(map[string]string)["bom-ref"] = appRoot
+	}
 	bom := struct {
-		Format       string      `json:"bomFormat"`
-		Spec         string      `json:"specVersion"`
-		SerialNumber string      `json:"serialNumber"`
-		Version      int         `json:"version"`
-		Metadata     any         `json:"metadata"`
-		Components   []Component `json:"components"`
-		Compositions any         `json:"compositions"`
-	}{"CycloneDX", "1.6", newSerialNumber(), 1, metadata, r.Components, []any{map[string]any{"aggregate": "incomplete"}}}
+		Format       string       `json:"bomFormat"`
+		Spec         string       `json:"specVersion"`
+		SerialNumber string       `json:"serialNumber"`
+		Version      int          `json:"version"`
+		Metadata     any          `json:"metadata"`
+		Components   []Component  `json:"components"`
+		Compositions any          `json:"compositions"`
+		Dependencies []Dependency `json:"dependencies,omitempty"`
+	}{"CycloneDX", "1.6", newSerialNumber(), 1, metadata, r.Components, []any{map[string]any{"aggregate": "incomplete"}}, r.graph}
 	b, err := json.MarshalIndent(bom, "", "  ")
 	if err != nil {
 		return nil, err
