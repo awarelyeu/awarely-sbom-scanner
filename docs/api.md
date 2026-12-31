@@ -97,7 +97,7 @@ The [Jenkins integration](https://github.com/jenkinsci/awarely-scan-plugin) invo
 
 ### Evidence and age policies
 
-Use `import --details` for CycloneDX with explicit component references and local edges. The normalizer remaps the references of supported package ecosystems. It omits ambiguous merged installations, unresolved endpoints and private URLs. It retains SHA-256/384/512 package hashes and single labels on top-level components. For uniquely referenced top-level components it can also retain organization names without contacts, simple CPE 2.3 application identifiers with an exact matching version, and exact public npm tarball URLs with unambiguous SHA-2 digests. Private URLs, extension fields, wildcard CPE versions and ambiguous copies are omitted. Two-label AND/OR expressions using MIT, ISC, BSD-2-Clause, BSD-3-Clause, Apache-2.0 or Zlib stay expressions and always require manual license review. No vendor or CPE is derived from package names. Keep the original for other evidence. Default imports still emit identities only.
+Use `import --details` for CycloneDX with explicit component references and local edges. The normalizer remaps the references of supported package ecosystems. It omits ambiguous merged installations, unresolved endpoints and private URLs. It retains SHA-256/384/512 package hashes and single labels on top-level components. For uniquely referenced top-level components it can also retain organization names without contacts, simple CPE 2.3 application identifiers with an exact matching version, and exact public npm tarball URLs with unambiguous SHA-2 digests. Private URLs, extension fields, wildcard CPE versions and ambiguous copies are omitted. Supported AND/OR expressions remain expressions. No vendor or CPE is derived from package names. Keep the original for other evidence. Default imports still emit identities only.
 
 Use `inspect --require version,purl,relationship --max-age-days 90` on the **original** flat document before conversion. A converted or normalized document has a new creation time. Also available are `manufacturer`, `supplier`, `license`, `uri` (HTTPS), `cpe`, `hash` (component SHA-256/384/512) and `distributionHash` (SHA-2 on an HTTPS distribution reference). These are presence checks. A relationship must lead from the document root. Unreachable components remain unlinked. Set the age limit to 1–3650 days. Missing dates and dates more than five minutes ahead fail the age policy. Exit 0 means the policy passed, 1 means failed, 2 means invalid input. Use a CI schedule when periodic checks are required.
 
@@ -111,3 +111,26 @@ awarely-scan vex --input detailed.cdx.json --vex statement.json --signature stat
 ```
 
 The OpenVEX 0.2.0 subset requires a recognized advisory ID and exact versioned product PURL. Subcomponent statements and unmatched products count as unmatched. Duplicate decisions are rejected. Both the statement and document must be within the age limit (default 90 days). The output is separate from scanner findings. A signed `not_affected` statement applies only to its advisory and product and requires an impact statement or supported justification. The verifier cannot establish publisher authority, revocation status, the latest revision or correctness of the assertion. Exit 0 means at least one match, 1 means no exact matches and 2 means invalid or untrusted input. Inspect the unmatched count even on success.
+
+## Organization policy
+
+Use a local file obtained from your organization independently of the signed document. Distribute it via a trusted configuration channel. A file supplied alongside an untrusted document cannot establish issuer authority. Replace the illustrative key fingerprint and expiry dates before use.
+
+```json
+{"version":1,"expiresAt":"2027-12-31T00:00:00Z","issuers":[
+  {"author":"Example publisher","spkiSha256":"0000000000000000000000000000000000000000000000000000000000000000","expiresAt":"2027-06-30T00:00:00Z","revoked":false}
+]}
+```
+
+```sh
+awarely-scan vex --input inventory.cdx.json --vex statement.json --signature statement.sig --public-key publisher.pem --trust-file issuers.json --report check.json
+awarely-scan inspect --input inventory.cdx.json --allow-licenses MIT,ISC,Apache-2.0 --license-expressions
+```
+
+The same JSON works in Monitor. Use UTF-8, at most 64 KiB, 1–256 issuers, exact UTC timestamps with whole seconds, exact author names up to 200 UTF-8 bytes and lowercase SHA-256 of the DER SubjectPublicKeyInfo. Each key occurs once. Rotate by adding the replacement key with a distinct fingerprint. Set `revoked` to true to reject all statements for a key. Replace outdated copies on every endpoint. Unknown or repeated fields, duplicate pins, a revoked or expired key, or an expired policy fail verification. File mode and manual pins are mutually exclusive. Verification remains offline and cannot detect a newer policy or statement that was never provided.
+
+The optional report must match the submitted inventory. Comparison uses the exact PURL and advisory ID. A contradictory `fixed` or `not_affected` statement is marked as a conflict against a version match. The original assessment and unevaluated components remain visible. Missing advisory matches remain unknown.
+
+License expressions are opt-in. The existing single-label check stays unchanged by default. AND requires every operand, OR requires an allowed alternative. AND binds more tightly. Parentheses are supported, up to 64 tokens and 1,024 bytes. Unsupported identifiers, unknowns, WITH, multiple choices and malformed expressions require review and fail the explicit policy. Supported expression identifiers are `MIT ISC Zlib Apache-2.0 BSD-2-Clause BSD-3-Clause 0BSD MPL-2.0 Unlicense CC0-1.0 BSL-1.0 EPL-2.0 GPL-2.0-only GPL-2.0-or-later GPL-3.0-only GPL-3.0-or-later LGPL-2.1-only LGPL-2.1-or-later LGPL-3.0-only LGPL-3.0-or-later AGPL-3.0-only AGPL-3.0-or-later`. This is a label check. Choosing and documenting an alternative remains the operator’s responsibility.
+
+Detailed collection adds direct package.json declarations and preserves explicit Syft links where both endpoints survive normalization. Transitive coverage can remain partial. Conversion re-reads output bytes and compares portable identities, strong component hashes and nonempty dependency edges before saving. Keep the original file for other evidence.

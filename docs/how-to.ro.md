@@ -4,7 +4,7 @@ Urmează traseul simplu: pregătești Linux, instalezi scannerul, alegi din meni
 
 [English](how-to.md) · [Română](how-to.ro.md)
 
-Release: `v0.17.0`
+Release: `v0.18.0`
 
 - [Începe aici: prima scanare în 4 pași](#start-here)
 - [Start: instalare simplificată, o singură dată](#quick-install)
@@ -68,7 +68,7 @@ Descarcă și citește installerul oficial (în less, apasă q pentru a ieși), 
 
 ```sh
 curl --proto '=https' --proto-redir '=https' --tlsv1.2 -fL \
-  https://github.com/awarelyeu/awarely-sbom-scanner/releases/download/v0.17.0/install.sh \
+  https://github.com/awarelyeu/awarely-sbom-scanner/releases/download/v0.18.0/install.sh \
   -o awarely-install.sh
 # Review the installer before running it.
 less awarely-install.sh
@@ -133,7 +133,7 @@ Dacă noul scanner creează o problemă, revino la unicul binar anterior cu coma
 "$HOME/.local/bin/awarely-scan" update --rollback
 ```
 
-Instalările stabile primesc doar versiuni stabile. O instalare prerelease vede și prerelease-uri mai noi. Opțiuni avansate: update --version v0.17.0 alege un release publicat mai nou, exact; update --prerelease include explicit preview-uri; update --yes elimină confirmarea pentru automatizări controlate. Revenirea la o versiune mai veche se face prin rollback. update --help afișează opțiunile.
+Instalările stabile primesc doar versiuni stabile. O instalare prerelease vede și prerelease-uri mai noi. Opțiuni avansate: update --version v0.18.0 alege un release publicat mai nou, exact; update --prerelease include explicit preview-uri; update --yes elimină confirmarea pentru automatizări controlate. Revenirea la o versiune mai veche se face prin rollback. update --help afișează opțiunile.
 
 La o eroare de descărcare, verificare, permisiuni sau pornire, rezolvă cauza afișată și reîncearcă; nu ocoli verificarea. Codul de ieșire 7 indică o eroare de actualizare. Dacă rulează alt update, așteaptă. Dacă mesajul spune că binarul a fost înlocuit, dar scrierea directorului pe disc a eșuat, verifică version înainte de a reîncerca. Actualizarea cere un executabil real numit awarely-scan, într-un director deținut de utilizator, cu directoare părinte de încredere, fără drepturi de scriere pentru alți utilizatori; instalările prin link simbolic sunt refuzate.
 
@@ -384,7 +384,7 @@ for tool in curl tar sha256sum awk gh; do
 done
 gh attestation verify --help >/dev/null || { echo 'STOP: update GitHub CLI (step 2).' >&2; exit 1; }
 cd "$SCAN_WORK"
-SCAN_VERSION=v0.17.0
+SCAN_VERSION=v0.18.0
 case "$(uname -m)" in
   x86_64) SCAN_ARCH=amd64 ;;
   aarch64|arm64) SCAN_ARCH=arm64 ;;
@@ -667,7 +667,7 @@ awarely-scan import --input packages.cdx.json --details --output reviewed.cdx.js
 awarely-scan inspect --input detailed.cdx.json --require version,purl --max-age-days 90
 ```
 
-Lista opțională pentru CI verifică o singură etichetă exactă pentru fiecare componentă. Codul 0 indică succes, 1 încălcarea politicii, iar 2 o eroare de intrare sau opțiuni. Licențele compuse sau necunoscute cer verificare. Conversia generează un document nou, incomplet. Păstrează numele, versiunile, PURL, dependențele locale și hash-urile SHA-256/384/512 ale componentelor. Se pierd identificatorii originali, unele relații, semnăturile, licențele, celelalte hash-uri și alte metadate. Păstrează originalul. Cu import --details, scannerul păstrează relațiile locale între identități distincte și un subset de dovezi din CycloneDX. Graful rămâne parțial. Opțiunile --require și --max-age-days opresc CI când lipsesc dovezi cerute sau documentul este prea vechi ori nedatat. Verificarea vex cere semnătura Ed25519, cheia publică, amprenta și autorul obținute independent. Nu schimbă rezultatul check.
+Lista opțională pentru CI verifică o singură etichetă exactă pentru fiecare componentă. Codul 0 indică succes, 1 încălcarea politicii, iar 2 o eroare de intrare sau opțiuni. Cu `vex --trust-file issuers.json` folosești politica organizației în locul amprentei introduse manual. Opțiunea `--report` compară local verificarea originală cu declarațiile semnate. Cheia publică și semnătura rămân separate. Adaugă `--license-expressions` la lista explicită de licențe pentru a evalua expresiile AND/OR acceptate. Licențele necunoscute cer verificare. Profilul este descris în docs/api.md. Conversia generează un document nou, incomplet. Păstrează numele, versiunile, PURL, dependențele locale și hash-urile SHA-256/384/512 ale componentelor. Se pierd identificatorii originali, unele relații, semnăturile, licențele, celelalte hash-uri și alte metadate. Păstrează originalul. Cu import --details, scannerul păstrează relațiile locale între identități distincte și un subset de dovezi din CycloneDX. Graful rămâne parțial. Opțiunile --require și --max-age-days opresc CI când lipsesc dovezi cerute sau documentul este prea vechi ori nedatat. Verificarea vex cere semnătura Ed25519, cheia publică, amprenta și autorul obținute independent. Nu schimbă rezultatul check.
 
 
 <a id="syft-automation"></a>

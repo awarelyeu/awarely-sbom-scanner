@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 )
 
@@ -232,16 +233,10 @@ func Convert(ctx context.Context, data []byte, to, version string) ([]byte, erro
 			return nil, err
 		}
 	} else {
-		p, err := project(ctx, data)
-		if err != nil {
+		var err error
+		if g, err = cycloneGraph(ctx, data); err != nil {
 			return nil, err
 		}
-		root := p.Metadata.Component
-		g.Root = identity{root.Ref, root.Name, root.Version, root.PURL, "application", portableHashes(root.Hashes)}
-		for _, c := range p.Components {
-			g.Packages = append(g.Packages, identity{c.Ref, c.Name, c.Version, c.PURL, "library", portableHashes(c.Hashes)})
-		}
-		g.Edges = p.Dependencies
 	}
 	if g.Root.Name == "" || len(g.Packages) == 0 {
 		return nil, unsupportedGraph
@@ -289,12 +284,50 @@ func Convert(ctx context.Context, data []byte, to, version string) ([]byte, erro
 	if err != nil || len(b)+1 > MaxOutputBytes {
 		return nil, unsupportedGraph
 	}
-	if to != "spdx-3.0.1" {
-		if _, err = DecodeCycloneDX(ctx, b); err != nil {
-			return nil, err
-		}
-	} else if _, err = fromSPDX(b); err != nil {
+	var checked flatGraph
+	if to == "spdx-3.0.1" {
+		checked, err = fromSPDX(b)
+	} else {
+		checked, err = cycloneGraph(ctx, b)
+	}
+	if err != nil {
 		return nil, err
 	}
+	if !preserved(g, checked) {
+		return nil, errors.New("converted package identities, SHA-2 values or local edges changed")
+	}
 	return append(b, '\n'), nil
+}
+
+func cycloneGraph(ctx context.Context, data []byte) (flatGraph, error) {
+	p, err := project(ctx, data)
+	if err != nil {
+		return flatGraph{}, err
+	}
+	root := p.Metadata.Component
+	var g flatGraph
+	g.Root = identity{root.Ref, root.Name, root.Version, root.PURL, "application", portableHashes(root.Hashes)}
+	for _, c := range p.Components {
+		g.Packages = append(g.Packages, identity{c.Ref, c.Name, c.Version, c.PURL, "library", portableHashes(c.Hashes)})
+	}
+	g.Edges = p.Dependencies
+	return g, nil
+}
+
+// Re-read the emitted bytes. Compare only the portable graph, excluding
+// empty edge declarations that have no equivalent SPDX relationship.
+func preserved(want, got flatGraph) bool {
+	same := func(a, b identity) bool {
+		return a.Ref == b.Ref && a.Name == b.Name && a.Version == b.Version && a.URL == b.URL && slices.Equal(a.Hashes, b.Hashes)
+	}
+	edges := func(es []Dependency) [][2]string {
+		var out [][2]string
+		for _, e := range es {
+			for _, to := range e.DependsOn {
+				out = append(out, [2]string{e.Ref, to})
+			}
+		}
+		return out
+	}
+	return same(want.Root, got.Root) && slices.EqualFunc(want.Packages, got.Packages, same) && slices.Equal(edges(want.Edges), edges(got.Edges))
 }

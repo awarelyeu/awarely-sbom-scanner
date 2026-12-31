@@ -42,19 +42,17 @@ type lockEntry struct {
 
 var licenseLabel = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9.+-]{0,89}$`)
 
-// Conservative profile for common two-license SPDX expressions. Keep
-// expression syntax separate from the single-label allowlist.
-var licensePair = regexp.MustCompile(`^(?:MIT|ISC|BSD-2-Clause|BSD-3-Clause|Apache-2\.0|Zlib) (?:AND|OR) (?:MIT|ISC|BSD-2-Clause|BSD-3-Clause|Apache-2\.0|Zlib)$`)
-
 func addLicense(c *Component, label string, expression bool) {
 	if !expression && licenseLabel.MatchString(label) && known(label) {
 		c.Licenses = []LicenseChoice{{License: &License{Name: label}}}
 		return
 	}
-	if strings.HasPrefix(label, "(") && strings.HasSuffix(label, ")") {
-		label = label[1 : len(label)-1]
-	}
-	if licensePair.MatchString(label) {
+	if valid, _ := licenseDecision(label, nil); valid {
+		if strings.HasPrefix(label, "(") && strings.HasSuffix(label, ")") {
+			if inner, _ := licenseDecision(label[1:len(label)-1], nil); inner {
+				label = label[1 : len(label)-1]
+			}
+		}
 		c.Licenses = []LicenseChoice{{Expression: label}}
 	}
 }

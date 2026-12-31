@@ -34,12 +34,12 @@ Usage:
   awarely-scan host --all-packages --output FILE
   awarely-scan import --input FILE --output FILE [--name NAME] [--details]
   awarely-scan validate --input FILE  Check the CycloneDX inventory profile offline
-  awarely-scan inspect --input FILE [--allow-licenses MIT,Apache-2.0] [--max-age-days 90] [--require version,purl,relationship]
-  awarely-scan vex --input FILE --vex FILE --signature FILE --public-key FILE --fingerprint HEX --author NAME [--max-age-days 90]
+  awarely-scan inspect --input FILE [--allow-licenses MIT,Apache-2.0 [--license-expressions]] [--max-age-days 90] [--require version,purl,relationship]
+  awarely-scan vex --input FILE --vex FILE --signature FILE --public-key FILE (--trust-file FILE | --fingerprint HEX --author NAME) [--report FILE] [--max-age-days 90]
   awarely-scan assess --input FILE --report REPORT.json
   awarely-scan convert --input FILE --to spdx-3.0.1|cyclonedx-1.6|cyclonedx-1.7 --output FILE --allow-loss
   awarely-scan validate --input FILE --artifact FILE --binding FILE [--signature FILE --public-key FILE]
-  awarely-scan syft --ecosystem java|python|npm|other --path DIR --output FILE [--allow-download]
+  awarely-scan syft --ecosystem java|python|npm|other --path DIR --output FILE [--allow-download] [--details]
   awarely-scan automation enable --credentials FILE   Enable Linux systemd host sync
   awarely-scan automation status | run | disable
   awarely-scan version [--tools]

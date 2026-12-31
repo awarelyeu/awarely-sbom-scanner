@@ -248,6 +248,10 @@ func (w *boundedWriter) Write(p []byte) (int, error) {
 // credential environment. Configuration is not an OS sandbox; untrusted trees
 // still require the caller's resource and filesystem isolation.
 func Scan(parent context.Context, cache, target, kind string) (inventory.Result, error) {
+	return ScanWithDetails(parent, cache, target, kind, false)
+}
+
+func ScanWithDetails(parent context.Context, cache, target, kind string, details bool) (inventory.Result, error) {
 	diagnostics.Event(parent, "SYFT_ISOLATION")
 	var r inventory.Result
 	if !Supported() || os.Geteuid() == 0 {
@@ -308,7 +312,7 @@ func Scan(parent context.Context, cache, target, kind string) (inventory.Result,
 	if runErr != nil || closeErr != nil {
 		return r, errors.New("Syft could not inventory this directory; check read permissions and built artifacts (raw producer errors are private)")
 	}
-	r, err = inventory.Import(ctx, raw)
+	r, err = inventory.ImportWithDetails(ctx, raw, details)
 	if err != nil {
 		return r, err
 	}

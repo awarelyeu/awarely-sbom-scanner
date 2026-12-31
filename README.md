@@ -7,7 +7,7 @@ Generate a local **CycloneDX SBOM** from application manifests or a focused sele
 
 Built for [Awarely Monitor](https://monitor.awarely.ro/en), with a standalone local workflow you can inspect and use independently.
 
-**Stable release: v0.17.0 for Linux amd64 and arm64.** Local collection is independent of an account. Remote operations require Awarely Monitor Pro and a scoped machine credential created by an organization manager with MFA. The Jenkins integration is maintained in the dedicated [awarely-scan-plugin repository](https://github.com/jenkinsci/awarely-scan-plugin) with separate versions and verified releases.
+**Stable release: v0.18.0 for Linux amd64 and arm64.** Local collection is independent of an account. Remote operations require Awarely Monitor Pro and a scoped machine credential created by an organization manager with MFA. The Jenkins integration is maintained in the dedicated [awarely-scan-plugin repository](https://github.com/jenkinsci/awarely-scan-plugin) with separate versions and verified releases.
 
 | Workflow | Available |
 | --- | --- |
@@ -67,7 +67,7 @@ After [verifying the release archive](docs/releases.md), check its Build SBOM ag
 
 With explicit component references, `import --details` keeps declared manufacturer and supplier names, supported version-matched CPEs and canonical public npm archive references locally. Use `inspect --require distributionHash` for archive SHA-2 and `--require hash` for component SHA-2. These checks measure declared evidence only.
 
-With npm lockfiles v2/v3, `app --details` records direct and transitive edges for selected packages. Missing or merged entries can leave the graph partial. A public registry digest belongs to the distribution archive. Missing producer, hash and license evidence remains unknown. The default CLI and Jenkins commands stay unchanged.
+Use `syft --details` to preserve explicit local edges from the selected producer or `app --details` for direct package.json declarations. Flat requirements alone do not prove dependency edges. With npm lockfiles v2/v3, `app --details` records direct and transitive edges for selected packages. Missing or merged entries can leave the graph partial. A public registry digest belongs to the distribution archive. Missing producer, hash and license evidence remains unknown. The default CLI and Jenkins commands stay unchanged.
 
 ```sh
 awarely-scan app --path . --ecosystem npm --details --output detailed.cdx.json
@@ -78,7 +78,7 @@ awarely-scan import --input packages.cdx.json --details --output reviewed.cdx.js
 awarely-scan inspect --input detailed.cdx.json --require version,purl --max-age-days 90
 ```
 
-The optional CI allowlist checks one exact label per component. Exit 0 means the check passed, 1 means policy failure and 2 means invalid input or options. Unknown or compound licenses require review. Conversion creates a new, incomplete document and keeps package names, versions, PURLs, local dependency edges and component SHA-256/384/512 hashes. It loses original identifiers, some relationships, signatures, licenses, other hashes and other metadata. Keep the original. With import --details the scanner retains local relationships between distinct identities and selected CycloneDX evidence. Coverage remains partial. Use --require and --max-age-days to fail CI on missing evidence or a stale or undated SBOM. The vex command needs an Ed25519 signature, public key and independently trusted fingerprint and author. It leaves check results unchanged.
+The optional CI allowlist checks one exact label per component. Exit 0 means the check passed, 1 means policy failure and 2 means invalid input or options. Use `vex --trust-file issuers.json` instead of manual pins for an organization policy. The optional `--report` compares the original check with signed statements offline. Keep the public key and signature separate. Add `--license-expressions` to an explicit allowlist to evaluate supported AND/OR expressions. Unknown licenses still need review. See [the trust and license policy profile](docs/api.md#organization-policy). Conversion creates a new, incomplete document and keeps package names, versions, PURLs, local dependency edges and component SHA-256/384/512 hashes. It loses original identifiers, some relationships, signatures, licenses, other hashes and other metadata. Keep the original. With import --details the scanner retains local relationships between distinct identities and selected CycloneDX evidence. Coverage remains partial. Use --require and --max-age-days to fail CI on missing evidence or a stale or undated SBOM. The vex command needs an Ed25519 signature, public key and independently trusted fingerprint and author. It leaves check results unchanged.
 
 See [offline assessment and conversion limits](docs/api.md#offline-review) for supported profiles, exit codes and `assess`.
 

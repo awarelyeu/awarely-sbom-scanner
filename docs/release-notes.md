@@ -1,3 +1,10 @@
+# v0.18.0 — Offline trust, license policies and graph checks
+
+- Select an organization trust file with key revocation and expiry for OpenVEX. Compare signed statements with an existing check using `--report`. The scanner verdict is preserved.
+- Opt in to supported SPDX AND/OR expressions using `--license-expressions` with an explicit allowlist.
+- Retain explicit relationships with `syft --details`, add direct package.json declarations and recheck portable identities, component digests and edges on conversion.
+- Default collection, Monitor requests and Jenkins thresholds stay unchanged. See [policy examples](https://github.com/awarelyeu/awarely-sbom-scanner/blob/v0.18.0/docs/api.md#organization-policy).
+
 # v0.17.0 — Component and archive evidence
 
 - Keep declared manufacturer and supplier names, version-matched CPEs and public npm tarball references locally with `import --details`. Ambiguous installations stay unknown.

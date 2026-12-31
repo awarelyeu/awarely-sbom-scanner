@@ -20,8 +20,8 @@ func review(ctx context.Context, args []string, out, diagnostic io.Writer) int {
 	fs := flag.NewFlagSet(args[0], flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	var input, report, output, target, policy string
-	var accept bool
-	var required, age, vex, sig, pub, pin, author string
+	var accept, expressions bool
+	var required, age, vex, sig, pub, pin, author, trust string
 	bind := func(name string, v *string) {
 		fs.Func(name, "", func(s string) error {
 			if *v != "" || strings.TrimSpace(s) == "" {
@@ -37,10 +37,13 @@ func review(ctx context.Context, args []string, out, diagnostic io.Writer) int {
 		bind("report", &report)
 	case "inspect":
 		bind("allow-licenses", &policy)
+		fs.BoolVar(&expressions, "license-expressions", false, "")
 		bind("require", &required)
 		bind("max-age-days", &age)
 	case "vex":
 		bind("vex", &vex)
+		bind("report", &report)
+		bind("trust-file", &trust)
 		bind("signature", &sig)
 		bind("public-key", &pub)
 		bind("fingerprint", &pin)
@@ -65,8 +68,8 @@ func review(ctx context.Context, args []string, out, diagnostic io.Writer) int {
 		days = n
 	}
 	if args[0] == "vex" {
-		if vex == "" || sig == "" || pub == "" || pin == "" || author == "" {
-			fmt.Fprintln(diagnostic, "Specify --vex, --signature, --public-key, --fingerprint and --author.")
+		if vex == "" || sig == "" || pub == "" || (trust == "" && (pin == "" || author == "")) || (trust != "" && (pin != "" || author != "")) {
+			fmt.Fprintln(diagnostic, "Specify --vex, --signature, --public-key and either --trust-file or both --fingerprint and --author.")
 			return 2
 		}
 		if days == 0 {
@@ -87,9 +90,29 @@ func review(ctx context.Context, args []string, out, diagnostic io.Writer) int {
 			if key, err = inventory.ReadSBOMFile(ctx, pub); err != nil {
 				break
 			}
+			now := time.Now()
+			if trust != "" {
+				var policyBytes []byte
+				if policyBytes, err = inventory.ReadSBOMFile(ctx, trust); err != nil {
+					break
+				}
+				if pin, author, err = openvex.TrustedIssuer(ctx, policyBytes, key, now); err != nil {
+					break
+				}
+			}
 			var verified *openvex.VerifiedVEX
-			if verified, err = openvex.VerifyVEX(ctx, data, raw, signature, key, pin, author, days, time.Now()); err == nil {
-				err = json.NewEncoder(out).Encode(verified)
+			if verified, err = openvex.VerifyVEX(ctx, data, raw, signature, key, pin, author, days, now); err == nil {
+				var result any = verified
+				if report != "" {
+					var r []byte
+					if r, err = inventory.ReadSBOMFile(ctx, report); err != nil {
+						break
+					}
+					if result, err = compareVEX(ctx, data, r, verified); err != nil {
+						break
+					}
+				}
+				err = json.NewEncoder(out).Encode(result)
 				if err == nil && len(verified.Statements) == 0 {
 					return 1
 				}
@@ -106,7 +129,7 @@ func review(ctx context.Context, args []string, out, diagnostic io.Writer) int {
 			}
 		case "inspect":
 			var q inventory.Quality
-			if q, err = inventory.InspectWithPolicy(ctx, data, policy, required, days, time.Now()); err == nil {
+			if q, err = inventory.InspectLicenses(ctx, data, policy, required, days, time.Now(), expressions); err == nil {
 				err = json.NewEncoder(out).Encode(q)
 				if err == nil && q.Policy == "fail" {
 					return 1

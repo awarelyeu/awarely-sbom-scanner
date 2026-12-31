@@ -8,6 +8,7 @@ import (
 	"errors"
 	"os"
 	"regexp"
+	"sort"
 	"strings"
 	"unicode/utf8"
 
@@ -48,6 +49,17 @@ func AppWithDetails(ctx context.Context, path, ecosystem string, details bool) (
 		}
 		if name == "package.json" {
 			err = ParsePackageJSON(ctx, b, &r)
+			if err == nil && details && len(r.Components) > 0 {
+				// Top-level package.json declarations establish direct edges
+				// only. Never infer transitive edges from a flat requirements file.
+				direct := make([]string, 0, len(r.Components))
+				for _, c := range r.Components {
+					direct = append(direct, c.Ref)
+				}
+				sort.Strings(direct)
+				r.graph = []Dependency{{Ref: appRoot, DependsOn: direct}}
+				r.graphStatus = "partial"
+			}
 		} else {
 			err = ParseLock(ctx, b, &r)
 			if err == nil && details {

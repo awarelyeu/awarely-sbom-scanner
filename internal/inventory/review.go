@@ -96,7 +96,13 @@ func reach(p projection) map[string]int {
 	return depths
 }
 func InspectWithPolicy(ctx context.Context, data []byte, policy, require string, maxDays int, now time.Time) (Quality, error) {
+	return InspectLicenses(ctx, data, policy, require, maxDays, now, false)
+}
+func InspectLicenses(ctx context.Context, data []byte, policy, require string, maxDays int, now time.Time, expressions bool) (Quality, error) {
 	q := Quality{Policy: "not_requested"}
+	if expressions && policy == "" {
+		return q, errors.New("license expressions require an explicit allowlist")
+	}
 	allowed := map[string]bool{}
 	if policy != "" {
 		for _, l := range strings.Split(policy, ",") {
@@ -161,6 +167,13 @@ func InspectWithPolicy(ctx context.Context, data []byte, policy, require string,
 			}
 		}
 		hasLicense := licenseLabel.MatchString(label) && known(label)
+		permitted := allowed[label]
+		if expressions && len(c.Choices) == 1 {
+			l := c.Choices[0]
+			if l.Expression != "" && l.License.ID == "" && l.License.Name == "" {
+				hasLicense, permitted = licenseDecision(l.Expression, allowed)
+			}
+		}
 		if q.Evidence != nil {
 			if err := ctx.Err(); err != nil {
 				return Quality{}, err
@@ -200,7 +213,7 @@ func InspectWithPolicy(ctx context.Context, data []byte, policy, require string,
 		}
 		if !hasLicense {
 			q.UnknownLicense++
-		} else if policy != "" && !allowed[label] {
+		} else if policy != "" && !permitted {
 			q.Disallowed++
 		}
 	}

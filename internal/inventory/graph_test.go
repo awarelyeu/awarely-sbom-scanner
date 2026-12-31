@@ -57,3 +57,22 @@ func TestLockGraphOptIn(t *testing.T) {
 		}
 	}
 }
+
+func TestDetailedManifestDeclaredEdges(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "package.json"), []byte(`{"dependencies":{"demo":"1.0.0","other":"^2"}}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "requirements.txt"), []byte("demo==2.0.0\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	r, err := AppWithDetails(context.Background(), dir, "", true)
+	if err != nil || len(r.graph) != 1 || r.graph[0].Ref != appRoot || len(r.graph[0].DependsOn) != 2 || len(r.Components) != 3 || r.graphStatus != "partial" {
+		t.Fatal(r.graph, err)
+	}
+	for _, ref := range r.graph[0].DependsOn {
+		if !strings.HasPrefix(r.Components[r.seen[ref]].PURL, "pkg:npm/") {
+			t.Fatal("unproven direct edge")
+		}
+	}
+}
