@@ -40,6 +40,7 @@ type Component struct {
 	Version            string          `json:"version,omitempty"`
 	PURL               string          `json:"purl,omitempty"`
 	Properties         []Property      `json:"properties,omitempty"`
+	Hashes             []Digest        `json:"hashes,omitempty"`
 	Licenses           []LicenseChoice `json:"licenses,omitempty"`
 	ExternalReferences []Distribution  `json:"externalReferences,omitempty"`
 }

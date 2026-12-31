@@ -13,11 +13,12 @@ const spdxContext = "https://spdx.org/rdf/3.0.1/spdx-context.jsonld"
 var unsupportedGraph = errors.New("expected one flat package graph with a named root and local dependencies")
 
 type identity struct {
-	Ref     string `json:"bom-ref"`
-	Name    string `json:"name"`
-	Version string `json:"version,omitempty"`
-	URL     string `json:"purl,omitempty"`
-	Type    string `json:"type"`
+	Ref     string   `json:"bom-ref"`
+	Name    string   `json:"name"`
+	Version string   `json:"version,omitempty"`
+	URL     string   `json:"purl,omitempty"`
+	Type    string   `json:"type"`
+	Hashes  []Digest `json:"hashes,omitempty"`
 }
 type flatGraph struct {
 	Root     identity
@@ -35,8 +36,9 @@ func fromSPDX(raw []byte) (flatGraph, error) {
 			CreationInfo, Created                                   string
 			CreatedBy, CreatedUsing                                 []string
 			To, RootElement, Element                                []string
-			Version                                                 string `json:"software_packageVersion"`
-			URL                                                     string `json:"software_packageUrl"`
+			Version                                                 string            `json:"software_packageVersion"`
+			URL                                                     string            `json:"software_packageUrl"`
+			Verified                                                []json.RawMessage `json:"verifiedUsing"`
 		} `json:"@graph"`
 	}
 	if json.Unmarshal(raw, &doc) != nil || doc.Context != spdxContext {
@@ -79,7 +81,22 @@ func fromSPDX(raw []byte) (flatGraph, error) {
 			bom = n.SpdxID
 			members = n.Element
 		case "software_Package":
-			nodes[n.SpdxID] = identity{n.SpdxID, n.Name, n.Version, n.URL, "library"}
+			component := identity{n.SpdxID, n.Name, n.Version, n.URL, "library", nil}
+			for _, method := range n.Verified {
+				var h struct{ Type, Algorithm, HashValue string }
+				if json.Unmarshal(method, &h) != nil || h.Type != "Hash" {
+					continue
+				}
+				alg := map[string]string{"sha256": "SHA-256", "sha384": "SHA-384", "sha512": "SHA-512"}[h.Algorithm]
+				if alg == "" {
+					continue
+				}
+				if len(h.HashValue) != hashLengths[alg] || !hexDigest.MatchString(h.HashValue) {
+					return g, unsupportedGraph
+				}
+				component.Hashes = append(component.Hashes, Digest{alg, h.HashValue})
+			}
+			nodes[n.SpdxID] = component
 		case "Relationship":
 			relationships[n.SpdxID] = true
 			if n.RelationshipType != "dependsOn" || len(n.To) == 0 {
@@ -141,6 +158,16 @@ func (g flatGraph) spdx(id, version, now string) object {
 	for _, p := range append([]identity{g.Root}, g.Packages...) {
 		n := elem("software_Package", p.Ref)
 		n["name"] = p.Name
+		var verified []object
+		for _, h := range p.Hashes {
+			alg := map[string]string{"SHA-256": "sha256", "SHA-384": "sha384", "SHA-512": "sha512"}[h.Algorithm]
+			if alg != "" {
+				verified = append(verified, object{"type": "Hash", "algorithm": alg, "hashValue": h.Content})
+			}
+		}
+		if len(verified) > 0 {
+			n["verifiedUsing"] = verified
+		}
 		if p.Version != "" {
 			n["software_packageVersion"] = p.Version
 		}
@@ -167,6 +194,18 @@ func (g flatGraph) spdx(id, version, now string) object {
 	bom["element"] = members
 	doc["element"] = append([]string{id + "#agent", id + "#tool", id + "#sbom"}, members...)
 	return object{"@context": spdxContext, "@graph": graph}
+}
+
+// Do not promote a distribution digest or package-verification code into a component hash.
+func portableHashes(hashes []Digest) []Digest {
+	var out []Digest
+	for _, h := range hashes {
+		switch h.Algorithm {
+		case "SHA-256", "SHA-384", "SHA-512":
+			out = append(out, h)
+		}
+	}
+	return out
 }
 
 func Convert(ctx context.Context, data []byte, to, version string) ([]byte, error) {
@@ -198,9 +237,9 @@ func Convert(ctx context.Context, data []byte, to, version string) ([]byte, erro
 			return nil, err
 		}
 		root := p.Metadata.Component
-		g.Root = identity{root.Ref, root.Name, root.Version, root.PURL, "application"}
+		g.Root = identity{root.Ref, root.Name, root.Version, root.PURL, "application", portableHashes(root.Hashes)}
 		for _, c := range p.Components {
-			g.Packages = append(g.Packages, identity{c.Ref, c.Name, c.Version, c.PURL, "library"})
+			g.Packages = append(g.Packages, identity{c.Ref, c.Name, c.Version, c.PURL, "library", portableHashes(c.Hashes)})
 		}
 		g.Edges = p.Dependencies
 	}

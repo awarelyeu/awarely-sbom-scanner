@@ -4,7 +4,7 @@ Follow the simple path: prepare Linux, install the scanner, choose from its menu
 
 [English](how-to.md) · [Română](how-to.ro.md)
 
-Release: `v0.15.0`
+Release: `v0.16.0`
 
 - [Start here: your first scan in 4 steps](#start-here)
 - [Start: simplified one-time installation](#quick-install)
@@ -68,7 +68,7 @@ Download and review the official installer (press q to exit less), then run it. 
 
 ```sh
 curl --proto '=https' --proto-redir '=https' --tlsv1.2 -fL \
-  https://github.com/awarelyeu/awarely-sbom-scanner/releases/download/v0.15.0/install.sh \
+  https://github.com/awarelyeu/awarely-sbom-scanner/releases/download/v0.16.0/install.sh \
   -o awarely-install.sh
 # Review the installer before running it.
 less awarely-install.sh
@@ -133,7 +133,7 @@ If the new scanner causes a problem, restore the single previous binary with the
 "$HOME/.local/bin/awarely-scan" update --rollback
 ```
 
-Stable installations stay on stable releases. An existing prerelease also receives newer prereleases. Advanced choices: update --version v0.15.0 selects an exact newer published release; update --prerelease explicitly includes previews; update --yes skips the confirmation for trusted automation. Downgrades require rollback. update --help lists the options.
+Stable installations stay on stable releases. An existing prerelease also receives newer prereleases. Advanced choices: update --version v0.16.0 selects an exact newer published release; update --prerelease explicitly includes previews; update --yes skips the confirmation for trusted automation. Downgrades require rollback. update --help lists the options.
 
 On a download, verification, permission or startup failure, resolve the reported cause and retry; do not bypass verification. Exit code 7 identifies an update failure. If another update is running, wait for it. A message saying the binary was replaced but a directory flush failed requires checking version before retrying. Update requires a real executable named awarely-scan in a user-owned directory with trusted, non-writable parent directories; symlink installations are refused.
 
@@ -384,7 +384,7 @@ for tool in curl tar sha256sum awk gh; do
 done
 gh attestation verify --help >/dev/null || { echo 'STOP: update GitHub CLI (step 2).' >&2; exit 1; }
 cd "$SCAN_WORK"
-SCAN_VERSION=v0.15.0
+SCAN_VERSION=v0.16.0
 case "$(uname -m)" in
   x86_64) SCAN_ARCH=amd64 ;;
   aarch64|arm64) SCAN_ARCH=arm64 ;;
@@ -663,9 +663,11 @@ awarely-scan app --path . --ecosystem npm --details --output detailed.cdx.json
 awarely-scan inspect --input detailed.cdx.json --allow-licenses MIT,Apache-2.0
 awarely-scan convert --input detailed.cdx.json --to spdx-3.0.1 --allow-loss --output packages.spdx.json
 awarely-scan convert --input packages.spdx.json --to cyclonedx-1.7 --allow-loss --output packages.cdx.json
+awarely-scan import --input packages.cdx.json --details --output reviewed.cdx.json
+awarely-scan inspect --input detailed.cdx.json --require version,purl --max-age-days 90
 ```
 
-The optional CI allowlist checks one exact label per component. Exit 0 means the check passed, 1 means policy failure and 2 means invalid input or options. Unknown or compound licenses require review. Conversion creates a new, incomplete document and keeps only package names, versions, PURLs and local dependency edges. It loses original identifiers, some relationships, signatures, licenses, hashes and other metadata. Keep the original.
+The optional CI allowlist checks one exact label per component. Exit 0 means the check passed, 1 means policy failure and 2 means invalid input or options. Unknown or compound licenses require review. Conversion creates a new, incomplete document and keeps package names, versions, PURLs, local dependency edges and component SHA-256/384/512 hashes. It loses original identifiers, some relationships, signatures, licenses, other hashes and other metadata. Keep the original. With import --details the scanner retains local relationships between distinct identities and selected CycloneDX evidence. Coverage remains partial. Use --require and --max-age-days to fail CI on missing evidence or a stale or undated SBOM. The vex command needs an Ed25519 signature, public key and independently trusted fingerprint and author. It leaves check results unchanged.
 
 
 <a id="syft-automation"></a>

@@ -32,9 +32,10 @@ Usage:
   awarely-scan app --path DIR --output FILE [--name NAME] [--ecosystem npm|python] [--details]
   awarely-scan host --output FILE [--select 'nginx*,openssl'] [--name NAME]
   awarely-scan host --all-packages --output FILE
-  awarely-scan import --input FILE --output FILE [--name NAME]
+  awarely-scan import --input FILE --output FILE [--name NAME] [--details]
   awarely-scan validate --input FILE  Check the CycloneDX inventory profile offline
-  awarely-scan inspect --input FILE [--allow-licenses MIT,Apache-2.0]
+  awarely-scan inspect --input FILE [--allow-licenses MIT,Apache-2.0] [--max-age-days 90] [--require version,purl,relationship]
+  awarely-scan vex --input FILE --vex FILE --signature FILE --public-key FILE --fingerprint HEX --author NAME [--max-age-days 90]
   awarely-scan assess --input FILE --report REPORT.json
   awarely-scan convert --input FILE --to spdx-3.0.1|cyclonedx-1.6|cyclonedx-1.7 --output FILE --allow-loss
   awarely-scan validate --input FILE --artifact FILE --binding FILE [--signature FILE --public-key FILE]
@@ -142,7 +143,7 @@ func run(parent context.Context, args []string, out, errOut io.Writer) int {
 		}
 		return 0
 	}
-	if args[0] == "assess" || args[0] == "inspect" || args[0] == "convert" {
+	if args[0] == "vex" || args[0] == "assess" || args[0] == "inspect" || args[0] == "convert" {
 		return review(parent, args, out, errOut)
 	}
 	if args[0] == "validate" {
@@ -174,6 +175,7 @@ func run(parent context.Context, args []string, out, errOut io.Writer) int {
 		fs.StringVar(&path, "path", ".", "application directory")
 		fs.StringVar(&ecosystem, "ecosystem", "", "optional native ecosystem: npm or python")
 	} else if mode == "import" {
+		fs.BoolVar(&details, "details", false, "retain resolvable local dependency edges and selected evidence")
 		fs.StringVar(&path, "input", "", "selected CycloneDX SBOM")
 	} else {
 		fs.StringVar(&path, "root", "/", "Linux root")
@@ -234,7 +236,7 @@ func run(parent context.Context, args []string, out, errOut io.Writer) int {
 	if mode == "app" {
 		r, err = inventory.AppWithDetails(ctx, path, ecosystem, details)
 	} else if mode == "import" {
-		r, err = inventory.Import(ctx, path)
+		r, err = inventory.ImportWithDetails(ctx, path, details)
 	} else {
 		r, err = inventory.Host(ctx, path, selection, all)
 	}

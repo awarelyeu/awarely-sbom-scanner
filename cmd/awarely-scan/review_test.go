@@ -41,6 +41,12 @@ func TestOfflineReviewContract(t *testing.T) {
 	}
 	invoke(2, "inspect", "--input", input, "--allow-licenses", "")
 	invoke(2, "assess", "--input", input)
+	invoke(0, "inspect", "--input", input, "--require", "relationship,version,purl,license")
+	invoke(1, "inspect", "--input", input, "--require", "manufacturer")
+	invoke(1, "inspect", "--input", input, "--max-age-days", "90")
+	invoke(2, "inspect", "--input", input, "--max-age-days", "0")
+	invoke(2, "vex", "--input", input)
+	invoke(0, "import", "--input", input, "--output", filepath.Join(dir, "details.cdx.json"), "--details")
 	args := []string{"convert", "--input", input, "--output", output, "--to", "spdx-3.0.1"}
 	invoke(2, args...)
 	if _, err := os.Stat(output); !os.IsNotExist(err) {
