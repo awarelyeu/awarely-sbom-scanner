@@ -38,6 +38,27 @@ func TestPinnedVEX(t *testing.T) {
 		}
 		return out
 	}
+	entry := `{"author":"QA","spkiSha256":"` + pin + `","expiresAt":"2027-01-01T00:00:00Z","revoked":false}`
+	file := `{"version":1,"expiresAt":"2027-02-01T00:00:00Z","issuers":[` + entry + `]}`
+	fp, issuer, err := TrustedIssuer(context.Background(), []byte(file), pemKey, now)
+	if err != nil || fp != pin || issuer != "QA" || check(raw, raw, fp, issuer, 90) == nil {
+		t.Fatal("valid trust policy", err)
+	}
+	for _, bad := range []string{
+		strings.Replace(file, "false", "true", 1),
+		strings.Replace(file, "false", "null", 1),
+		strings.Replace(file, "2027-02-01", "2026-12-10", 1),
+		strings.Replace(file, "2027-01-01", "2026-12-10", 1),
+		strings.Replace(file, entry, entry+","+entry, 1),
+		strings.Replace(file, pin, strings.Repeat("3", 64), 1),
+		strings.Replace(file, `"version":1`, `"version":1,"version":1`, 1),
+		strings.Replace(file, `"version":1`, `"version":1,"unrecognized":true`, 1),
+		file + strings.Repeat(" ", 65536),
+	} {
+		if _, _, err := TrustedIssuer(context.Background(), []byte(bad), pemKey, now); err == nil {
+			t.Fatal("invalid trust policy accepted")
+		}
+	}
 	v := check(raw, raw, pin, "QA", 90)
 	if v == nil || len(v.Statements) != 1 || v.Statements[0].Status != "not_affected" {
 		t.Fatal(v)

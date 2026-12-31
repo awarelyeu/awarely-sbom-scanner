@@ -68,6 +68,13 @@ cpp:
     trace = root / 'trace.txt'
     subprocess.run(['strace', '-f', '-e', 'trace=network,execve', '-o', str(trace), str(binary),
                     'import', '--input', str(raw), '--output', str(output)], check=True, capture_output=True, timeout=30)
+    detailed = root / 'detailed.json'
+    subprocess.run([str(binary),'import','--details','--input',str(raw),'--output',str(detailed)],
+                   check=True, capture_output=True, timeout=30)
+    def identities(path):
+        return sorted(c['purl'] for c in json.loads(path.read_text())['components'])
+    assert identities(output) == identities(detailed)
+    assert str(root) not in detailed.read_text()
     calls = trace.read_text()
     assert len(re.findall(r'\bexecve\(', calls)) == 1
     assert not re.search(r'\b(socket|connect|sendto|sendmsg|bind|listen|accept|recvfrom|recvmsg)\(', calls)

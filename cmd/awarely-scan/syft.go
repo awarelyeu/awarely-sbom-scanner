@@ -40,6 +40,7 @@ func runSyft(parent context.Context, args []string, errOut io.Writer) int {
 	output := fs.String("output", "", "new inventory file")
 	author := authorFlag(fs)
 	name := fs.String("name", "application", "application label")
+	details := fs.Bool("details", false, "keep local component evidence and explicit dependency links")
 	allow := fs.Bool("allow-download", false, "approve pinned tool download")
 	seconds := fs.Int("timeout", 300, "total deadline")
 	if err := fs.Parse(args); err != nil {
@@ -91,7 +92,7 @@ func runSyft(parent context.Context, args []string, errOut io.Writer) int {
 	var r inventory.Result
 	if err == nil {
 		stopProgress = diagnostics.Step(ctx, "SYFT_RUNNING")
-		r, err = producer.Scan(ctx, cache, target, *kind)
+		r, err = producer.ScanWithDetails(ctx, cache, target, *kind, *details)
 		stopProgress()
 	}
 	if ctx.Err() != nil {
