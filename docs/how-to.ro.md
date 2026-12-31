@@ -4,7 +4,7 @@ Urmează traseul simplu: pregătești Linux, instalezi scannerul, alegi din meni
 
 [English](how-to.md) · [Română](how-to.ro.md)
 
-Release: `v0.14.0`
+Release: `v0.15.0`
 
 - [Începe aici: prima scanare în 4 pași](#start-here)
 - [Start: instalare simplificată, o singură dată](#quick-install)
@@ -68,7 +68,7 @@ Descarcă și citește installerul oficial (în less, apasă q pentru a ieși), 
 
 ```sh
 curl --proto '=https' --proto-redir '=https' --tlsv1.2 -fL \
-  https://github.com/awarelyeu/awarely-sbom-scanner/releases/download/v0.14.0/install.sh \
+  https://github.com/awarelyeu/awarely-sbom-scanner/releases/download/v0.15.0/install.sh \
   -o awarely-install.sh
 # Review the installer before running it.
 less awarely-install.sh
@@ -133,7 +133,7 @@ Dacă noul scanner creează o problemă, revino la unicul binar anterior cu coma
 "$HOME/.local/bin/awarely-scan" update --rollback
 ```
 
-Instalările stabile primesc doar versiuni stabile. O instalare prerelease vede și prerelease-uri mai noi. Opțiuni avansate: update --version v0.14.0 alege un release publicat mai nou, exact; update --prerelease include explicit preview-uri; update --yes elimină confirmarea pentru automatizări controlate. Revenirea la o versiune mai veche se face prin rollback. update --help afișează opțiunile.
+Instalările stabile primesc doar versiuni stabile. O instalare prerelease vede și prerelease-uri mai noi. Opțiuni avansate: update --version v0.15.0 alege un release publicat mai nou, exact; update --prerelease include explicit preview-uri; update --yes elimină confirmarea pentru automatizări controlate. Revenirea la o versiune mai veche se face prin rollback. update --help afișează opțiunile.
 
 La o eroare de descărcare, verificare, permisiuni sau pornire, rezolvă cauza afișată și reîncearcă; nu ocoli verificarea. Codul de ieșire 7 indică o eroare de actualizare. Dacă rulează alt update, așteaptă. Dacă mesajul spune că binarul a fost înlocuit, dar scrierea directorului pe disc a eșuat, verifică version înainte de a reîncerca. Actualizarea cere un executabil real numit awarely-scan, într-un director deținut de utilizator, cu directoare părinte de încredere, fără drepturi de scriere pentru alți utilizatori; instalările prin link simbolic sunt refuzate.
 
@@ -384,7 +384,7 @@ for tool in curl tar sha256sum awk gh; do
 done
 gh attestation verify --help >/dev/null || { echo 'STOP: update GitHub CLI (step 2).' >&2; exit 1; }
 cd "$SCAN_WORK"
-SCAN_VERSION=v0.14.0
+SCAN_VERSION=v0.15.0
 case "$(uname -m)" in
   x86_64) SCAN_ARCH=amd64 ;;
   aarch64|arm64) SCAN_ARCH=arm64 ;;
@@ -643,6 +643,8 @@ Alege un singur mod: --select și --all-packages nu se combină. Un selector per
 
 ## 6. Colectează o aplicație · alternativă manuală
 
+Verifică local un fișier cu awarely-scan validate --input application.cdx.json. La generare poți declara autorul cu --author. Tipul Source descrie manifestele, iar Deployed indică pachetele instalate. Un tip importat rămâne neverificat.
+
 Pe orice gazdă Linux acceptată, alege directorul proiectului cu npm-shrinkwrap.json sau package-lock.json v2/v3. Sunt citite și package.json ca fallback și requirements.txt, însă acestea sunt întotdeauna parțiale. Nu se execută npm install, pip install sau scripturi ale proiectului.
 
 ```sh
@@ -653,6 +655,17 @@ Pe orice gazdă Linux acceptată, alege directorul proiectului cu npm-shrinkwrap
 Lockfile-urile includ versiunile rezolvate pentru intrările directe/tranzitive, de dezvoltare și opționale; nu dovedesc instalarea sau deployment-ul. Linkurile workspace nu sunt urmărite. requirements.txt păstrează versiunile declarate; nu urmărește include-uri, URL-uri sau rezolvarea dependențelor. Fișierele parțiale pot fi analizate/importate ori verificate, dar sync le refuză. Nu sunt acceptate lockfile-uri pnpm/yarn/poetry sau descoperirea automată a monorepo-urilor.
 
 Pentru colectare extinsă cu Syft, vezi pasul 6b.
+
+Pentru package-lock.json v2/v3, `app --details` descrie dependențele directe și tranzitive din fișier. Graful poate fi parțial când lipsesc pachete sau se reunesc mai multe copii. Hash-ul din referința de distribuție descrie arhiva din registrul public. Producătorul, hash-urile și licențele lipsă rămân necunoscute. Comenzile implicite CLI și Jenkins rămân neschimbate.
+
+```sh
+awarely-scan app --path . --ecosystem npm --details --output detailed.cdx.json
+awarely-scan inspect --input detailed.cdx.json --allow-licenses MIT,Apache-2.0
+awarely-scan convert --input detailed.cdx.json --to spdx-3.0.1 --allow-loss --output packages.spdx.json
+awarely-scan convert --input packages.spdx.json --to cyclonedx-1.7 --allow-loss --output packages.cdx.json
+```
+
+Lista opțională pentru CI verifică o singură etichetă exactă pentru fiecare componentă. Codul 0 indică succes, 1 încălcarea politicii, iar 2 o eroare de intrare sau opțiuni. Licențele compuse sau necunoscute cer verificare. Conversia generează un document nou, incomplet. Păstrează numai numele, versiunile, PURL și dependențele locale ale pachetelor. Se pierd identificatorii originali, unele relații, semnăturile, licențele, hash-urile și alte metadate. Păstrează originalul.
 
 
 <a id="syft-automation"></a>
@@ -959,6 +972,8 @@ Pachetele și kernelul activ sunt trimise după modificări, după pornire și l
 4. În Active, generează verificarea completă. Lista este o previzualizare; PDF și CSV includ toate potrivirile, versiunile și asocierile cu aplicațiile. Descarcă toate părțile. ZIP adaugă JSON, inventarul salvat și manifestul de verificare.
 5. Configurează separat canalele, severitățile și programul în Setări → Alerte. Colectarea locală, check, sync și rapoartele la cerere nu trimit emailuri retrospective. Inventarul salvat este folosit de alertele viitoare configurate.
 6. Un email filtrat doar Critical și un raport complet generat ulterior pot avea scopuri/momente diferite. Compară sursa, precizia pe versiune, snapshot-ul inventarului și perioada înainte de totaluri.
+
+Rulează `awarely-scan assess --input inventory.cdx.json --report report.json` cu inventarul exact folosit la check. Potrivirile pe versiune, cele doar pe produs și evaluările lipsă sunt distincte. Fără potrivire, verdictul rămâne necunoscut.
 
 
 <a id="after-remediation"></a>

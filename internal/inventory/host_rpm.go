@@ -187,7 +187,7 @@ func uniqueRPMCapabilities(values []string) []string {
 }
 
 func hostRPM(ctx context.Context, root *os.Root, distro, release, selection string, all bool) (Result, error) {
-	r := Result{Scope: "selected installed RPM packages and installed capability providers"}
+	r := Result{Lifecycle: Lifecycle{Name: installedInventory}, Scope: "selected installed RPM packages and installed capability providers"}
 	if selection == DefaultSelection {
 		selection = defaultRPMSelection
 	}

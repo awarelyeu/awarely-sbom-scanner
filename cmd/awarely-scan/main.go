@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/signal"
 	"runtime"
+	"strings"
 	"time"
 
 	"github.com/awarelyeu/awarely-sbom-scanner/internal/api"
@@ -28,10 +29,15 @@ const help = `Awarely Scan — SBOM inventory, API check and source sync
 Usage:
   awarely-scan                      Guided setup when run in a terminal
   awarely-scan guided               Guided Linux/npm/Python/Java workflow
-  awarely-scan app --path DIR --output FILE [--name NAME] [--ecosystem npm|python]
+  awarely-scan app --path DIR --output FILE [--name NAME] [--ecosystem npm|python] [--details]
   awarely-scan host --output FILE [--select 'nginx*,openssl'] [--name NAME]
   awarely-scan host --all-packages --output FILE
   awarely-scan import --input FILE --output FILE [--name NAME]
+  awarely-scan validate --input FILE  Check the CycloneDX inventory profile offline
+  awarely-scan inspect --input FILE [--allow-licenses MIT,Apache-2.0]
+  awarely-scan assess --input FILE --report REPORT.json
+  awarely-scan convert --input FILE --to spdx-3.0.1|cyclonedx-1.6|cyclonedx-1.7 --output FILE --allow-loss
+  awarely-scan validate --input FILE --artifact FILE --binding FILE [--signature FILE --public-key FILE]
   awarely-scan syft --ecosystem java|python|npm|other --path DIR --output FILE [--allow-download]
   awarely-scan automation enable --credentials FILE   Enable Linux systemd host sync
   awarely-scan automation status | run | disable
@@ -47,6 +53,7 @@ host: auto-detected Debian/Ubuntu (DEB), Rocky/AlmaLinux/Amazon Linux (RPM); foc
 
 Options:
   --output FILE     New CycloneDX 1.6 JSON file (required; never overwrites)
+  --author NAME     Optional SBOM author for app, host, import, syft and guided
   --name NAME       Explicit application label (default: application/linux-host)
   --timeout N       Deadline in seconds, 1–300 (default: 60)
   --root DIR        Host root filesystem (default: /; also accepts offline roots)
@@ -104,11 +111,12 @@ func run(parent context.Context, args []string, out, errOut io.Writer) int {
 	}
 	if args[0] == "guided" {
 		fs := flag.NewFlagSet("guided", flag.ContinueOnError)
+		author := authorFlag(fs)
 		fs.SetOutput(io.Discard)
 		var logging diagnostics.Options
 		logging.Flags(fs)
 		if fs.Parse(args[1:]) != nil || fs.NArg() != 0 || !logging.Valid() || logging.Format != "text" {
-			fmt.Fprintln(errOut, "Use guided [--verbose]. Use host/app/import/check/sync for automation.")
+			fmt.Fprintln(errOut, "Use guided [--verbose] [--author NAME]. Use host/app/import/check/sync for automation.")
 			return 2
 		}
 		_, noColor := os.LookupEnv("NO_COLOR")
@@ -121,7 +129,7 @@ func run(parent context.Context, args []string, out, errOut io.Writer) int {
 		if logging.Format == "events" {
 			errOut = io.Discard
 		}
-		return guided.RunWithColor(parent, os.Stdin, out, errOut, version, color)
+		return guided.RunWithAuthor(parent, os.Stdin, out, errOut, version, color, *author)
 	}
 	if args[0] == "version" {
 		if len(args) > 2 || (len(args) == 2 && args[1] != "--tools") {
@@ -133,6 +141,12 @@ func run(parent context.Context, args []string, out, errOut io.Writer) int {
 			fmt.Fprintln(out, "Managed Syft:", producer.Version, "(pinned to this Awarely release)")
 		}
 		return 0
+	}
+	if args[0] == "assess" || args[0] == "inspect" || args[0] == "convert" {
+		return review(parent, args, out, errOut)
+	}
+	if args[0] == "validate" {
+		return runValidate(parent, args[1:], out, errOut)
 	}
 	if args[0] == "check" || args[0] == "sync" {
 		return runRemote(parent, args, out, errOut)
@@ -151,10 +165,12 @@ func run(parent context.Context, args []string, out, errOut io.Writer) int {
 	logging.Flags(fs)
 	output := fs.String("output", "", "output")
 	name := fs.String("name", "", "name")
+	author := authorFlag(fs)
 	timeout := fs.Int("timeout", 60, "deadline")
 	var path, selection, ecosystem string
-	var all bool
+	var all, details bool
 	if mode == "app" {
+		fs.BoolVar(&details, "details", false, "include npm lock dependency and package evidence")
 		fs.StringVar(&path, "path", ".", "application directory")
 		fs.StringVar(&ecosystem, "ecosystem", "", "optional native ecosystem: npm or python")
 	} else if mode == "import" {
@@ -216,7 +232,7 @@ func run(parent context.Context, args []string, out, errOut io.Writer) int {
 	var err error
 	stopProgress := diagnostics.Step(ctx, "COLLECTING")
 	if mode == "app" {
-		r, err = inventory.AppFor(ctx, path, ecosystem)
+		r, err = inventory.AppWithDetails(ctx, path, ecosystem, details)
 	} else if mode == "import" {
 		r, err = inventory.Import(ctx, path)
 	} else {
@@ -233,7 +249,73 @@ func run(parent context.Context, args []string, out, errOut io.Writer) int {
 		fmt.Fprintln(errOut, "Scan failed:", err)
 		return 2
 	}
+	r.Author = *author
 	return publishInventory(ctx, r, *name, *output, errOut)
+}
+
+func runValidate(parent context.Context, args []string, out, errOut io.Writer) int {
+	fs := flag.NewFlagSet("validate", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	input := fs.String("input", "", "selected CycloneDX SBOM")
+	var artifact, binding, signature, publicKey string
+	for name, dest := range map[string]*string{"artifact": &artifact, "binding": &binding, "signature": &signature, "public-key": &publicKey} {
+		fs.Func(name, "selected release file", func(s string) error {
+			if *dest != "" || strings.TrimSpace(s) == "" {
+				return errors.New("select each file once")
+			}
+			*dest = s
+			return nil
+		})
+	}
+	timeout := fs.Int("timeout", 60, "deadline")
+	if err := fs.Parse(args); errors.Is(err, flag.ErrHelp) {
+		fmt.Fprint(out, help)
+		return 0
+	} else if err != nil || fs.NArg() != 0 || *input == "" || *timeout < 1 || *timeout > 300 || (artifact == "") != (binding == "") ||
+		(signature == "") != (publicKey == "") || (signature != "" && binding == "") {
+		fmt.Fprintln(errOut, "Usage: awarely-scan validate --input FILE [--artifact FILE --binding FILE [--signature FILE --public-key FILE]] [--timeout 1-300]")
+		return 2
+	}
+	ctx, cancel := context.WithTimeout(parent, time.Duration(*timeout)*time.Second)
+	defer cancel()
+	data, err := inventory.ReadSBOMFile(ctx, *input)
+	if err == nil && artifact != "" {
+		var verify func([]byte) error
+		if signature != "" {
+			verify = releaseVerifier(ctx, publicKey, signature)
+		}
+		err = inventory.ValidateRelease(ctx, data, artifact, binding, verify)
+	} else if err == nil {
+		err = inventory.ValidateSBOM(ctx, data)
+	}
+	if ctx.Err() != nil {
+		fmt.Fprintln(errOut, "Validation interrupted or deadline exceeded.")
+		return 5
+	}
+	if err != nil {
+		fmt.Fprintln(errOut, "Inventory validation failed:", err)
+		return 2
+	}
+	if signature != "" {
+		fmt.Fprintln(out, "Build SBOM and artifact SHA-256 verified. Binding signature matches the supplied P-256 public key. Coverage was not assessed.")
+	} else if artifact != "" {
+		fmt.Fprintln(out, "Build SBOM and artifact SHA-256, release, source revision and target match the supplied binding. Coverage and authenticity were not assessed.")
+	} else {
+		fmt.Fprintln(out, "CycloneDX inventory profile checks passed. Coverage and authenticity were not assessed.")
+	}
+	return 0
+}
+
+func authorFlag(fs *flag.FlagSet) *string {
+	var author string
+	fs.Func("author", "optional SBOM author", func(value string) error {
+		if author != "" || !inventory.ValidText(value, 120) || strings.TrimSpace(value) == "" {
+			return errors.New("expected one author name of 1–120 bytes without control characters")
+		}
+		author = strings.TrimSpace(value)
+		return nil
+	})
+	return &author
 }
 
 func publishInventory(ctx context.Context, r inventory.Result, name, output string, errOut io.Writer) int {
@@ -255,6 +337,7 @@ func publishInventory(ctx context.Context, r inventory.Result, name, output stri
 		return 4
 	}
 	fmt.Fprintf(errOut, "Saved inventory: %q\n", output)
+	fmt.Fprintln(errOut, "SBOM type:", r.TypeLabel())
 	fmt.Fprintf(errOut, "Wrote %d unique components from %d selected inputs. No data was sent.\n", len(r.Components), len(r.Inputs))
 	for _, notice := range r.Notices {
 		fmt.Fprintln(errOut, "Notice:", notice)

@@ -7,7 +7,7 @@ Generate a local **CycloneDX SBOM** from application manifests or a focused sele
 
 Built for [Awarely Monitor](https://monitor.awarely.ro/en), with a standalone local workflow you can inspect and use independently.
 
-**Stable release: v0.14.0 for Linux amd64 and arm64.** Local collection is independent of an account. Remote operations require Awarely Monitor Pro and a scoped machine credential created by an organization manager with MFA. The Jenkins integration is maintained in the dedicated [awarely-scan-plugin repository](https://github.com/jenkinsci/awarely-scan-plugin) with separate versions and verified releases.
+**Stable release: v0.15.0 for Linux amd64 and arm64.** Local collection is independent of an account. Remote operations require Awarely Monitor Pro and a scoped machine credential created by an organization manager with MFA. The Jenkins integration is maintained in the dedicated [awarely-scan-plugin repository](https://github.com/jenkinsci/awarely-scan-plugin) with separate versions and verified releases.
 
 | Workflow | Available |
 | --- | --- |
@@ -58,6 +58,25 @@ awarely-scan import --input application.syft.json --name demo-app --output appli
 Accepts CycloneDX JSON 1.4–1.7 for Maven, npm, PyPI, NuGet, Go, Composer, RubyGems and Cargo. The normalized file supports local upload, API check and source sync. Java checks preserve full Maven coordinates and Maven version ordering. NuGet/.NET libraries and Go modules support API CVE checks against typed package advisories with ecosystem-specific version comparison. [NuGet and Go walkthrough](docs/how-to.md#nuget-go). Composer/RubyGems/Cargo remain inventory/sync only and explicitly **unevaluated**. Syft is optional: guided mode can download a pinned, verified version and run it after your approval. No Syft runtime dependency is bundled. Manual import remains available.
 
 Follow the complete verified-installation and Java workflow: [English](docs/how-to.md#syft) · [Română](docs/how-to.ro.md#syft). Unknown identities/variants or missing versions make the import partial; partial snapshots cannot sync. This is selected-file coverage, not proof of deployment completeness.
+
+Run `awarely-scan validate --input application.cdx.json` to check the inventory profile locally. Use `--author "Release team"` when generating a file to declare an author. See [document metadata and SBOM types](docs/api.md#document-metadata) for coverage and interpretation.
+
+After [verifying the release archive](docs/releases.md), check its Build SBOM against the extracted binary with `awarely-scan validate --input binary-sbom.cdx.json --artifact ./awarely-scan --binding sbom-binding.json`. This offline check requires all three files from the same release and architecture.
+
+## Optional offline review
+
+With npm lockfiles v2/v3, `app --details` records direct and transitive edges for selected packages. Missing or merged entries can leave the graph partial. A public registry digest belongs to the distribution archive. Missing producer, hash and license evidence remains unknown. The default CLI and Jenkins commands stay unchanged.
+
+```sh
+awarely-scan app --path . --ecosystem npm --details --output detailed.cdx.json
+awarely-scan inspect --input detailed.cdx.json --allow-licenses MIT,Apache-2.0
+awarely-scan convert --input detailed.cdx.json --to spdx-3.0.1 --allow-loss --output packages.spdx.json
+awarely-scan convert --input packages.spdx.json --to cyclonedx-1.7 --allow-loss --output packages.cdx.json
+```
+
+The optional CI allowlist checks one exact label per component. Exit 0 means the check passed, 1 means policy failure and 2 means invalid input or options. Unknown or compound licenses require review. Conversion creates a new, incomplete document and keeps only package names, versions, PURLs and local dependency edges. It loses original identifiers, some relationships, signatures, licenses, hashes and other metadata. Keep the original.
+
+See [offline assessment and conversion limits](docs/api.md#offline-review) for supported profiles, exit codes and `assess`.
 
 ## Guided quick start
 

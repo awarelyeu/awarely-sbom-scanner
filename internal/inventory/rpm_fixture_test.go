@@ -175,6 +175,9 @@ func TestHostRPMAutoDetectionSnapshotAndSpecialFiles(t *testing.T) {
 			os.WriteFile(filepath.Join(root, "var/lib/rpm/rpmdb.sqlite"), db, 0600)
 			os.WriteFile(filepath.Join(root, "var/lib/rpm/rpmdb.sqlite-wal"), wal, 0600)
 			r, e := Host(context.Background(), root, "openssl-libs", false)
+			if kind, origin := r.SBOMType(); kind != "deployed" || origin != "collection" {
+				t.Fatal("expected installed RPM packages")
+			}
 			if e != nil || len(r.Components) != 1 || len(r.Warnings) != 0 {
 				t.Fatalf("%+v %v", r, e)
 			}

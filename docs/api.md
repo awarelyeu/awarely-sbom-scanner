@@ -2,11 +2,44 @@
 
 Local `app` and `host` collection need no account and never contact the API. Awarely Monitor Pro enables separately scoped machine credentials in Settings → Assets. Organization managers must satisfy the sensitive-action MFA gate to create, view or revoke them. Save the generated configuration once; the secret cannot be retrieved later. Rotation can reuse an existing source. A new source is a new independently maintained inventory snapshot, not merely a new token.
 
+## Local CycloneDX validation
+
+In builds that include the `validate` command, run `awarely-scan validate --input inventory.cdx.json` before importing a file. This command works offline, reads one regular file and creates no output file. Exit status 0 means the inventory profile passed, 2 means invalid input or arguments, and 5 means interruption or timeout.
+
+The inventory profile accepts CycloneDX JSON 1.4–1.7 with a components array. It checks document identifiers and versions, timestamps, component types and names, supported package identities, property types, hash algorithms and digest lengths. It rejects duplicate JSON members, duplicate component or service references and unresolved local dependency references. It does not evaluate every optional extension in the official schemas, recompute artifact hashes, establish provenance or guarantee coverage.
+
+For compatibility, `import` still accepts a missing component type with a notice. The explicit `validate` command rejects that omission. Use `import` to normalize external inventories before `check` or `sync`. The latter two commands accept the flat 1.6 inventory format with package evidence. Nested package inventories must be normalized first. A failed validation prevents publication of the local inventory or submission of a snapshot.
+
+## Document metadata
+
+Each local export is a new CycloneDX 1.6 document with a UUID, revision 1, UTC timestamp, collector version and generation context. Even re-importing the same file creates a new document. The original author and identifier do not describe the normalized output. A development build reports `dev`. Managed scans also record the pinned Syft version.
+
+Use `--author "Release team"` with `app`, `host`, `import`, `guided` or `syft` to declare a name (1–120 bytes). It is visible to anyone receiving the file. Otherwise the file records `awarely:author-status=not-declared`. The scanner never derives a name from Git or the operating system. The check and sync requests omit the document UUID and author.
+
+For reproducible binary packages, `scripts/package_release.py` accepts the same optional author. It uses a stable UUID derived from the document and labels the UTC source commit time with `awarely:timestamp-basis=source-commit-time`. That timestamp does not measure when packaging ran.
+
+## SBOM types
+
+The CycloneDX metadata properties `awarely:sbom-type` and `awarely:sbom-type-origin` describe the document locally. Origin `collection` means Awarely generated the inventory. Origin `import` means an unverified declaration survived normalization. These fields do not change check or sync requests, coverage, or exit codes.
+
+| Type | Meaning and current support |
+|---|---|
+| `source` | Native app collection from manifests or lockfiles, including a production dependency selection. |
+| `build` | The release packager generates an incomplete SBOM during the binary build. |
+| `analysed` | An explicit declaration of post-build artifact analysis in an imported SBOM. |
+| `deployed` | The selected host or offline root's installed DEB or RPM packages. Release contents and actual use remain unverified. |
+| `runtime` | An imported declaration of observed execution. This CLI does not instrument processes. |
+| `unknown` | Insufficient or conflicting information, including mixed directory scans via Syft. |
+
+Use the lowercase type property on imported CycloneDX documents or a single named lifecycle matching a type. The phases `pre-build` and `build` map to Source and Build respectively. The installed package inventory lifecycle maps to Deployed. A `post-build` phase alone cannot establish artifact analysis, and `operations` alone cannot distinguish deployment from runtime observation. Multiple phases or duplicate declarations remain unknown. No type verifies authenticity or binds a file to a release.
+
 ## Check
 
 `awarely-scan check --input app.cdx.json --credentials credentials.json --output check.json`
 
-Posts a normalized, minimized snapshot. For application dependencies, the service checks the preceding 12 months by advisory publication date across its available CVE feeds. Supported Linux packages use all available official distribution advisories, without that publication-date cutoff. Results include matching component details and descriptions. The check never saves submitted inventory or sends email. Multiple feed records for one identifier are merged before evaluating version ranges. Distinct CVE/GHSA identifiers are not guaranteed to be alias-deduplicated.
+Posts a normalized, minimized snapshot. For application dependencies, the service checks the preceding 12 months by advisory publication date across its available feeds. Supported Linux packages use all available official distribution advisories, without that publication-date cutoff. Results include matching component details and descriptions. The check never saves submitted inventory or sends email. Multiple feed records for one identifier are merged before evaluating version ranges.
+
+The v1 JSON field `matches[].cveId` can contain a CVE, GHSA or EUVD identifier. The service groups an EUVD or GHSA record under a CVE when the feed provides that explicit alias. Otherwise the advisory keeps its own ID. The existing `summary.matchedCves` field counts distinct matched advisories. Use these JSON fields for automation. CLI v0.14.0 rejects reports containing standalone EUVD IDs. The updated client accepts them and preserves the original report.
 
 The JSON contains `components`, `matches`, `summary` and `coverage`. Each match refers to submitted components by `componentIndex`, and includes precision and advisory products/ranges. `version` means the declared exact version falls inside a comparable advisory range, not proof of exploitation or deployment. `product` requires review. Missing versions, unassessed distribution packages, imported ecosystems without enabled CVE assessment, and unsupported version syntax appear in `coverage.unevaluated`. Imported Maven, npm, PyPI, NuGet and Go identities can be assessed. NuGet/Go require ecosystem-typed advisories and exact package identity; unsupported ranges remain product-level with ADVISORY_RANGE_NOT_EVALUATED. Go toolchain/stdlib and invalid module identities return PACKAGE_IDENTITY_NOT_EVALUATED. Composer, RubyGems and Cargo are inventory/sync only. Distribution checks also return `coverage.distributionEvaluated`, `coverage.distributionCatalogs` and per-match `distributionEvidence`, including the source-package version and fixed distribution version. RPM evidence additionally identifies the binary package, installed EVR, architecture, module stream and official advisory. RPM comparison uses that binary EVR; the source RPM version is retained separately. Ubuntu entries without a published fix can include untriaged cases and remain `product` matches requiring review. No saved inventory or email is changed by `check`. Unsupported ecosystems must not be interpreted as unaffected. Partial inputs can be checked but remain partial in coverage.
 
@@ -53,3 +86,11 @@ There is no `--insecure`, redirect following, automatic credential discovery, pr
 From v0.10.0, `awarely-scan syft --ecosystem npm|python|java|other --path DIR --output FILE` exposes the same pinned producer used by guided mode. It remains separate from API operations: only `check` or `sync` transmits normalized inventory. `--allow-download` explicitly permits preparation of the fixed, digest-verified tool; without it an existing verified cache is required. It does not install application dependencies or execute project commands. The total preparation/scan deadline is bounded by `--timeout` (1–300 seconds). Partial inventories retain exit code 3 and cannot synchronize.
 
 The [Jenkins integration](https://github.com/jenkinsci/awarely-scan-plugin) invokes these existing contracts and documents its agent, credential and publication boundaries separately.
+
+## Offline review
+
+`assess --input inventory.cdx.json --report report.json` validates the complete v1 check response against the ordered normalized components, versions, distribution evidence and coverage. JSON output uses zero-based component indexes. Each advisory has a separate finding. A version match yields `affected`, product precision or no match stays `unknown`, and an explicit coverage gap produces `unevaluated`. Positive evidence persists alongside gaps. Only a separate, scoped assessment can establish non-applicability. The report is local input. Authenticity and current freshness need independent checks. No change to the Jenkins report, sync requests or the check endpoint.
+
+`inspect` counts missing versions, PURLs and unknown licenses on flat CycloneDX lists. CI can require an exact license label with `--allow-licenses`. Review multi-license choices, expressions and missing fields separately. A label match alone does not determine legal rights.
+
+`convert` supports flat CycloneDX inventory JSON with one named root and local dependsOn edges, and a single-document SPDX 3.0.1 JSON-LD profile with a shared CreationInfo, one software_Sbom, one root software_Package, contained packages and local dependsOn relationships. Use the fixed SPDX context. The scanner does not load remote contexts. Output targets are spdx-3.0.1, cyclonedx-1.6 and cyclonedx-1.7. Preserve the source. Conversion requires `--allow-loss` and a new destination. A normalized graph loses original document identity, lifecycle, signatures, properties, hashes, licenses, external evidence, classification, dependency completeness and empty relationship lists. Check generated documents against the target schema. For API operations, run `import` on CycloneDX first. Never substitute a conversion for signed release evidence.

@@ -1,8 +1,10 @@
 package inventory
 
 import (
+	"crypto/rand"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/url"
 	"regexp"
 	"sort"
@@ -32,14 +34,25 @@ type Property struct {
 	Value string `json:"value"`
 }
 type Component struct {
-	Type       string     `json:"type"`
-	Ref        string     `json:"bom-ref"`
-	Name       string     `json:"name"`
-	Version    string     `json:"version,omitempty"`
-	PURL       string     `json:"purl,omitempty"`
-	Properties []Property `json:"properties,omitempty"`
+	Type               string          `json:"type"`
+	Ref                string          `json:"bom-ref"`
+	Name               string          `json:"name"`
+	Version            string          `json:"version,omitempty"`
+	PURL               string          `json:"purl,omitempty"`
+	Properties         []Property      `json:"properties,omitempty"`
+	Licenses           []LicenseChoice `json:"licenses,omitempty"`
+	ExternalReferences []Distribution  `json:"externalReferences,omitempty"`
 }
+type Lifecycle struct {
+	Phase string `json:"phase,omitempty"`
+	Name  string `json:"name,omitempty"`
+}
+
 type Result struct {
+	importedType  string
+	Author        string
+	Lifecycle     Lifecycle
+	SyftVersion   string
 	RunningKernel string
 	Components    []Component
 	Warnings      []string
@@ -47,6 +60,8 @@ type Result struct {
 	Inputs        []string
 	Scope         string
 	seen          map[string]int
+	graph         []Dependency
+	graphStatus   string
 }
 
 func (r *Result) Warn(code string) {
@@ -141,9 +156,27 @@ func NewComponent(ecosystem, name, version, evidence string, qualifiers url.Valu
 	return Component{Type: "library", Ref: purl, Name: name, Version: version, PURL: purl, Properties: []Property{{"awarely:evidence", evidence}}}, nil
 }
 
+// A normalized inventory is a new document even when its input is another SBOM.
+func newSerialNumber() string {
+	var b [16]byte
+	rand.Read(b[:])
+	b[6] = b[6]&0x0f | 0x40
+	b[8] = b[8]&0x3f | 0x80
+	return fmt.Sprintf("urn:uuid:%x-%x-%x-%x-%x", b[:4], b[4:6], b[6:8], b[8:10], b[10:])
+}
+
 func Marshal(r Result, app, version string, now time.Time) ([]byte, error) {
-	if !ValidText(app, 120) {
+	if !ValidText(app, 120) || !nonblank(app) {
 		return nil, errors.New("application name must be 1–120 bytes without control characters")
+	}
+	if r.Author != "" && (!ValidText(r.Author, 120) || !nonblank(r.Author)) {
+		return nil, errors.New("invalid SBOM author")
+	}
+	if !ValidText(version, 120) || !nonblank(version) {
+		return nil, errors.New("invalid generator version")
+	}
+	if err := validateExport(r.Components); err != nil {
+		return nil, err
 	}
 	r.Components = append([]Component(nil), r.Components...)
 	for i := range r.Components {
@@ -168,6 +201,8 @@ func Marshal(r Result, app, version string, now time.Time) ([]byte, error) {
 		state = "partial"
 	}
 	props := []Property{{"awarely:mode", "local"}, {"awarely:coverage", state}, {"awarely:scope", r.Scope}, {"awarely:inputs", strings.Join(r.Inputs, ",")}, {"awarely:network", "disabled"}}
+	kind, origin := r.SBOMType()
+	props = append(props, Property{"awarely:sbom-type", kind}, Property{"awarely:sbom-type-origin", origin})
 	if r.RunningKernel != "" {
 		props = append(props, Property{"awarely:running-kernel", r.RunningKernel})
 	}
@@ -180,23 +215,44 @@ func Marshal(r Result, app, version string, now time.Time) ([]byte, error) {
 	if r.Components == nil {
 		r.Components = []Component{}
 	}
+	if r.Lifecycle == (Lifecycle{}) {
+		r.Lifecycle = Lifecycle{Name: "Local inventory"}
+	}
+	tools := []map[string]string{{"type": "application", "name": "awarely-scan", "version": version}}
+	if r.SyftVersion != "" {
+		tools = append(tools, map[string]string{"type": "application", "name": "syft", "version": r.SyftVersion})
+	}
+	metadata := map[string]any{
+		"timestamp":  now.UTC().Format(time.RFC3339),
+		"tools":      map[string]any{"components": tools},
+		"component":  map[string]string{"type": "application", "name": app},
+		"lifecycles": []Lifecycle{r.Lifecycle},
+	}
+	if r.Author != "" {
+		metadata["authors"] = []map[string]string{{"name": strings.TrimSpace(r.Author)}}
+	} else {
+		props = append(props, Property{"awarely:author-status", "not-declared"})
+	}
+	metadata["properties"] = props
+	if r.graphStatus != "" {
+		metadata["properties"] = append(props, Property{"awarely:dependency-coverage", r.graphStatus}, Property{"awarely:missing-evidence", "unknown, not inferred"})
+		metadata["component"].(map[string]string)["bom-ref"] = appRoot
+	}
 	bom := struct {
-		Format       string      `json:"bomFormat"`
-		Spec         string      `json:"specVersion"`
-		Version      int         `json:"version"`
-		Metadata     any         `json:"metadata"`
-		Components   []Component `json:"components"`
-		Compositions any         `json:"compositions"`
-	}{"CycloneDX", "1.6", 1, map[string]any{
-		"timestamp": now.UTC().Format(time.RFC3339),
-		"tools":     map[string]any{"components": []any{map[string]any{"type": "application", "name": "awarely-scan", "version": version}}},
-		"component": map[string]any{"type": "application", "name": app}, "properties": props,
-	}, r.Components, []any{map[string]any{"aggregate": "incomplete"}}}
+		Format       string       `json:"bomFormat"`
+		Spec         string       `json:"specVersion"`
+		SerialNumber string       `json:"serialNumber"`
+		Version      int          `json:"version"`
+		Metadata     any          `json:"metadata"`
+		Components   []Component  `json:"components"`
+		Compositions any          `json:"compositions"`
+		Dependencies []Dependency `json:"dependencies,omitempty"`
+	}{"CycloneDX", "1.6", newSerialNumber(), 1, metadata, r.Components, []any{map[string]any{"aggregate": "incomplete"}}, r.graph}
 	b, err := json.MarshalIndent(bom, "", "  ")
 	if err != nil {
 		return nil, err
 	}
-	if len(b) > MaxOutputBytes {
+	if len(b)+1 > MaxOutputBytes {
 		return nil, errors.New("output exceeds the supported size limit")
 	}
 	return append(b, '\n'), nil

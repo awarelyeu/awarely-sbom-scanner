@@ -18,7 +18,7 @@ import (
 
 const syftHelp = `Usage:
   awarely-scan syft --ecosystem java|python|npm|other --path DIR --output FILE
-                    [--name NAME] [--allow-download] [--timeout N] [--verbose] [--log-format text|events]
+                    [--name NAME] [--author NAME] [--allow-download] [--timeout N] [--verbose] [--log-format text|events]
 
 Runs only the managed Syft version pinned to this Awarely release. The selected
 directory must already contain built artifacts or installed dependencies.
@@ -38,6 +38,7 @@ func runSyft(parent context.Context, args []string, errOut io.Writer) int {
 	kind := fs.String("ecosystem", "", "ecosystem")
 	path := fs.String("path", "", "existing application directory")
 	output := fs.String("output", "", "new inventory file")
+	author := authorFlag(fs)
 	name := fs.String("name", "application", "application label")
 	allow := fs.Bool("allow-download", false, "approve pinned tool download")
 	seconds := fs.Int("timeout", 300, "total deadline")
@@ -103,5 +104,6 @@ func runSyft(parent context.Context, args []string, errOut io.Writer) int {
 		fmt.Fprintln(errOut, "Managed collection failed:", err)
 		return 2
 	}
+	r.Author = *author
 	return publishInventory(ctx, r, *name, *output, errOut)
 }

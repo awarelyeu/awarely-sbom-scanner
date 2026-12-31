@@ -4,6 +4,7 @@ package safeio
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -60,6 +61,41 @@ func readRegular(ctx context.Context, root *os.Root, name string, limit int64, p
 		return nil, ErrLimit
 	}
 	return b, ctx.Err()
+}
+
+// SHA256Regular streams the selected artifact without loading it into memory.
+func SHA256Regular(ctx context.Context, path string, limit int64) (string, error) {
+	invalid := errors.New("cannot safely read the selected artifact")
+	root, err := os.OpenRoot(filepath.Dir(path))
+	if err != nil {
+		return "", invalid
+	}
+	defer root.Close()
+	name := filepath.Base(path)
+	before, err := root.Lstat(name)
+	if err != nil || !singleRegularFile(before) || before.Size() < 1 || before.Size() > limit {
+		return "", invalid
+	}
+	f, err := root.OpenFile(name, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return "", invalid
+	}
+	defer f.Close()
+	same := func(info os.FileInfo, err error) bool {
+		return err == nil && singleRegularFile(info) && os.SameFile(before, info) && before.Size() == info.Size() && before.ModTime().Equal(info.ModTime())
+	}
+	if !same(f.Stat()) {
+		return "", invalid
+	}
+	hash := sha256.New()
+	n, err := io.Copy(hash, io.LimitReader(contextReader{ctx, f}, limit+1))
+	if ctx.Err() != nil {
+		return "", ctx.Err()
+	}
+	if err != nil || n != before.Size() || !same(f.Stat()) || !same(root.Lstat(name)) {
+		return "", invalid
+	}
+	return hex.EncodeToString(hash.Sum(nil)), nil
 }
 
 func singleRegularFile(info os.FileInfo) bool {

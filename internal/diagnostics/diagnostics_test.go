@@ -67,7 +67,7 @@ func TestTextSummaryDoesNotExposeServerStrings(t *testing.T) {
 	var out bytes.Buffer
 	ctx := With(context.Background(), &out, Options{Format: "text"})
 	Summary(ctx, []byte(`{"summary":{"matchedCves":1,"componentMatches":2},"coverage":{"inventoryCoverage":"SECRET\u001b","unevaluated":[{"reason":"SECRET"}]}}`))
-	if strings.Contains(out.String(), "SECRET") || !strings.Contains(out.String(), "Unevaluated: 1") {
+	if strings.Contains(out.String(), "SECRET") || !strings.Contains(out.String(), "Unevaluated: 1") || !strings.Contains(out.String(), "Matched advisories: 1") {
 		t.Fatal(out.String())
 	}
 }

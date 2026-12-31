@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -171,6 +172,12 @@ func TestHostFocusedClosureKeepsDistroRevision(t *testing.T) {
 		t.Fatal(r)
 	}
 	b, _ := Marshal(r, "server", "test", time.Unix(0, 0))
+	if !strings.Contains(string(b), "Installed package inventory") {
+		t.Fatal("host collection must identify its installed package scope")
+	}
+	if kind, origin := r.SBOMType(); kind != "deployed" || origin != "collection" {
+		t.Fatal("expected installed DEB packages")
+	}
 	if !strings.Contains(string(b), "distro=ubuntu-24.04") || !strings.Contains(string(b), "1.24.0-2ubuntu7.5") || strings.Contains(string(b), "desktop-tool") {
 		t.Fatal(string(b))
 	}
@@ -207,7 +214,12 @@ func TestComponentLimitAndDeterminism(t *testing.T) {
 	ParseLock(context.Background(), []byte(lockFixture), &small)
 	a, _ := Marshal(small, "app", "test", time.Unix(0, 0))
 	b, _ := Marshal(small, "app", "test", time.Unix(0, 0))
-	if string(a) != string(b) {
+	uuid := regexp.MustCompile(`urn:uuid:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}`)
+	first, second := uuid.FindString(string(a)), uuid.FindString(string(b))
+	if first == "" || second == "" || first == second {
+		t.Fatal("expected unique UUIDv4 document identifiers")
+	}
+	if strings.Replace(string(a), first, second, 1) != string(b) {
 		t.Fatal("nondeterministic output")
 	}
 	var decoded map[string]any

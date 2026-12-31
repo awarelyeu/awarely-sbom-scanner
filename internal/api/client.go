@@ -28,6 +28,9 @@ const MaxResponse = 5 << 20
 var idPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
 var tokenPattern = regexp.MustCompile(`^awscan_[a-f0-9]{32}_[A-Za-z0-9_-]{43}$`)
 
+// The v1 cveId field carries the advisory ID when no explicit CVE alias exists.
+var advisoryIDPattern = regexp.MustCompile(`^(CVE-[0-9]{4}-[0-9]{4,}|EUVD-[0-9]{4}-[0-9]+|GHSA-[A-Za-z0-9-]{14})$`)
+
 type Credentials struct {
 	SchemaVersion int    `json:"schemaVersion"`
 	APIURL        string `json:"apiUrl"`
@@ -190,12 +193,16 @@ func (c *Client) Check(ctx context.Context, s Snapshot) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	return validateResult(ctx, s, result)
+}
+
+func validateResult(ctx context.Context, s Snapshot, result []byte) ([]byte, error) {
 	var check struct {
 		Schema     int         `json:"schemaVersion"`
 		Status     string      `json:"status"`
 		Components []Component `json:"components"`
 		Matches    []struct {
-			CVEID      string `json:"cveId"`
+			ID         string `json:"cveId"`
 			Components []struct {
 				Index     int    `json:"componentIndex"`
 				Precision string `json:"precision"`
@@ -232,12 +239,12 @@ func (c *Client) Check(ctx context.Context, s Snapshot) ([]byte, error) {
 			} `json:"unevaluated"`
 		} `json:"coverage"`
 		Summary struct {
-			CVEs       int `json:"matchedCves"`
+			Advisories int `json:"matchedCves"`
 			Components int `json:"componentMatches"`
 		} `json:"summary"`
 	}
 	invalid := errors.New("API did not return a complete, consistent check result")
-	if json.Unmarshal(result, &check) != nil || check.Schema != 1 || check.Status != "complete" || check.Matches == nil || len(check.Components) != len(s.Components) || check.Coverage.Submitted != len(s.Components) || check.Summary.CVEs != len(check.Matches) {
+	if json.Unmarshal(result, &check) != nil || check.Schema != 1 || check.Status != "complete" || check.Matches == nil || len(check.Components) != len(s.Components) || check.Coverage.Submitted != len(s.Components) || check.Summary.Advisories != len(check.Matches) {
 		return nil, invalid
 	}
 	from, fromErr := time.Parse(time.RFC3339Nano, check.Coverage.From)
@@ -248,12 +255,11 @@ func (c *Client) Check(ctx context.Context, s Snapshot) ([]byte, error) {
 	}
 	seen := map[string]bool{}
 	componentMatches := 0
-	vulnerabilityID := regexp.MustCompile(`^(CVE-[0-9]{4}-[0-9]{4,}|GHSA-[A-Za-z0-9-]{14})$`)
 	for _, match := range check.Matches {
-		if !vulnerabilityID.MatchString(match.CVEID) || seen[match.CVEID] || len(match.Components) == 0 {
+		if !advisoryIDPattern.MatchString(match.ID) || seen[match.ID] || len(match.Components) == 0 {
 			return nil, invalid
 		}
-		seen[match.CVEID] = true
+		seen[match.ID] = true
 		indices := map[int]bool{}
 		for _, c := range match.Components {
 			if c.Index < 0 || c.Index >= len(s.Components) || indices[c.Index] || (c.Precision != "version" && c.Precision != "product") {

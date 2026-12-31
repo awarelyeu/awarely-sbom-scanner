@@ -1,3 +1,13 @@
+# v0.15.0 — Offline SBOM validation and document metadata
+
+- Check the inventory profile of a CycloneDX JSON 1.4–1.7 file locally with `awarely-scan validate --input FILE`. Invalid component identities or unresolved references can now stop an import. Validation covers the inventory fields and does not verify authenticity.
+- New exports have a document UUID, revision, generation context and an optional `--author`. Normalization creates a new document. The document author and UUID stay out of API requests.
+- Distinguish source manifests, build inventories and installed packages. Explicit Analysed and Runtime declarations from imported documents remain unverified. Ambiguous inputs report an unknown type.
+- Check results can retain EUVD identifiers that have no CVE alias. Existing API requests and exit codes remain compatible.
+- New archives include `sbom-binding.json`. Use [offline release verification](releases.md#check-the-build-sbom) to detect a changed SBOM or a binary from another build.
+- Optional `app --details`, `inspect`, `assess` and `convert` support local dependency review, license allowlists, coverage decisions and limited SPDX 3.0.1 interchange. See [limits](api.md#offline-review).
+- Offline binding verification accepts an optional P-256 signature and an independently trusted public key. Public CLI archives use the existing GitHub provenance.
+
 # v0.14.0 — Large inventories and concurrent syncs
 
 Collect or import up to 50,000 component entries locally within 40 MiB. Organizations enabled for the large inventory pilot can transfer larger snapshots and verify compressed check results. Default Monitor limits remain unchanged. Review [the request and storage limits](api.md#large-inventory-pilot) before a large sync.
